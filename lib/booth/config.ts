@@ -1,6 +1,7 @@
 import type { BoothSettings } from "./types";
 
 export const SHOT_COUNT = 4;
+export const SHOT_COUNT_OPTIONS = [1, 2, 3, 4, 5, 6] as const;
 export const PAUSE_MS = 1100;
 export const TIMER_OPTIONS = [3, 5, 10] as const;
 
@@ -16,6 +17,9 @@ export const MAX_STILL_HEIGHT = 1620;
 export const SOLO_ROOM = "solo";
 
 export const DEFAULT_SETTINGS: BoothSettings = {
+  frame: "classic",
+  shotCount: SHOT_COUNT,
+  photoLayout: "side-by-side",
   layout: "split",
   backdrop: "camera",
   grade: "kodak-gold",

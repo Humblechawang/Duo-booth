@@ -3,13 +3,14 @@
 import { motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
 import { BACKDROPS, type BackdropDef } from "@/lib/canvas/backdrops";
+import { FRAMES } from "@/lib/canvas/frames";
 import { GRADE_LIST } from "@/lib/canvas/grades";
-import { TIMER_OPTIONS } from "@/lib/booth/config";
+import { SHOT_COUNT_OPTIONS, TIMER_OPTIONS } from "@/lib/booth/config";
 import type { BoothSettings, LayoutMode, ViewfinderStyle } from "@/lib/booth/types";
 import type { SegStatus } from "@/lib/canvas/pipeline";
 import { cn } from "@/lib/utils";
 
-export type PanelId = "backdrop" | "filter" | "camera";
+export type PanelId = "frame" | "backdrop" | "filter" | "camera";
 
 const row = "no-scrollbar -mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1";
 
@@ -172,6 +173,71 @@ export function FilterPanel({
           className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/20 accent-white"
         />
       </Section>
+    </div>
+  );
+}
+
+export function FramePanel({
+  settings, onChange, solo, soloMode, onSoloMode,
+}: {
+  settings: BoothSettings;
+  onChange: (p: Partial<BoothSettings>) => void;
+  solo: boolean;
+  soloMode: "single" | "mirror" | "sequential";
+  onSoloMode: (mode: "single" | "mirror" | "sequential") => void;
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      {solo && (
+        <Section title="Solo capture style">
+          <div className="grid grid-cols-3 gap-2">
+            {([
+              ["single", "One portrait", "One camera take per moment"],
+              ["mirror", "Twin print", "Repeat your pose on both sides"],
+              ["sequential", "Two takes", "Pose once on each side"],
+            ] as const).map(([id, title, detail]) => (
+              <button key={id} onClick={() => onSoloMode(id)} aria-pressed={soloMode === id} className={`focus-ring rounded-xl border px-3 py-2.5 text-left transition ${soloMode === id ? "border-white/60 bg-white/15" : "border-white/10 bg-white/[0.04] hover:bg-white/10"}`}>
+                <span className="block text-[12px] font-semibold text-white">{title}</span>
+                <span className="mt-1 block text-[10px] leading-snug text-white/50">{detail}</span>
+              </button>
+            ))}
+          </div>
+          {soloMode === "sequential" && <p className="text-[11px] text-[#f3c49b]">The first set counts down on side one, then automatically starts the next set on side two.</p>}
+        </Section>
+      )}
+      <Section title={`Moments per side · ${settings.shotCount}`}>
+        <div className={row} role="radiogroup" aria-label="Number of moments">
+          {SHOT_COUNT_OPTIONS.map((count) => (
+            <button key={count} role="radio" aria-checked={settings.shotCount === count} onClick={() => onChange({ shotCount: count })} className={`focus-ring grid h-10 min-w-10 shrink-0 place-items-center rounded-full text-[13px] font-semibold ${settings.shotCount === count ? "bg-white text-charcoal" : "bg-black/20 text-white/70 hover:bg-white/10"}`}>{count}</button>
+          ))}
+        </div>
+        {solo && soloMode === "sequential" && <p className="text-[11px] text-white/45">You&apos;ll take {settings.shotCount * 2} photos total, with time to move between sides.</p>}
+      </Section>
+      <Section title="People in the finished frame">
+        <div className="grid grid-cols-2 gap-2">
+          {([ ["side-by-side", "Side by side"], ["stacked", "Top and bottom"] ] as const).map(([id, label]) => (
+            <button key={id} onClick={() => onChange({ photoLayout: id })} aria-pressed={settings.photoLayout === id} className={`focus-ring rounded-full px-3.5 py-2 text-[12px] font-medium transition ${settings.photoLayout === id ? "bg-white text-charcoal" : "bg-black/20 text-white/70 hover:bg-white/10"}`}>{label}</button>
+          ))}
+        </div>
+      </Section>
+      <Section title="Choose your print before the countdown">
+        <div className={row}>
+          {FRAMES.map((frame) => (
+            <button key={frame.id} onClick={() => onChange({ frame: frame.id })} aria-pressed={settings.frame === frame.id} className="focus-ring group flex w-[72px] shrink-0 flex-col items-center gap-2">
+              <span className={`relative block h-[70px] w-[54px] overflow-hidden rounded-[5px] p-[5px] shadow-lg ring-2 ring-offset-2 ring-offset-transparent transition ${settings.frame === frame.id ? "ring-white" : "ring-white/15 group-hover:ring-white/50"}`} style={{ background: frame.swatch }}>
+                <span className="relative block h-[50px] overflow-hidden rounded-[2px] bg-[radial-gradient(ellipse_at_50%_35%,#f0c39e,#a56551_48%,#25232b)]">
+                  <span className="absolute inset-0 bg-gradient-to-br from-white/25 via-transparent to-black/40" />
+                  <span className="absolute bottom-0 left-1/2 h-full w-px bg-white/25" />
+                </span>
+                <span className="absolute bottom-[5px] left-0 right-0 text-center font-serif text-[6px] italic" style={{ color: frame.ink }}>our moment</span>
+                {frame.id === "film" && <span className="absolute inset-y-1 left-1 flex flex-col justify-around">{[0, 1, 2].map((i) => <i key={i} className="h-1 w-1 rounded-[1px] bg-[#f3e4c6]" />)}</span>}
+              </span>
+              <span className="max-w-full truncate text-[11px] text-white/75">{frame.label}</span>
+            </button>
+          ))}
+        </div>
+      </Section>
+      <p className="text-xs leading-relaxed text-white/45">The selected frame is shown around your live preview and applied to the finished photo strip.</p>
     </div>
   );
 }

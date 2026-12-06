@@ -1,17 +1,20 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Camera, Hand, Image as ImageIcon, Palette } from "lucide-react";
+import { Camera, Frame as FrameIcon, Hand, Image as ImageIcon, Palette } from "lucide-react";
 import type { BoothSettings, TriggerMode, ViewfinderStyle } from "@/lib/booth/types";
 import type { SegStatus } from "@/lib/canvas/pipeline";
 import { cn } from "@/lib/utils";
-import { BackdropPanel, CameraPanel, FilterPanel, type PanelId } from "./Panels";
+import { BackdropPanel, CameraPanel, FilterPanel, FramePanel, type PanelId } from "./Panels";
 
 interface DockProps {
   panel: PanelId | null;
   onPanel: (p: PanelId | null) => void;
   settings: BoothSettings;
   onSettings: (p: Partial<BoothSettings>) => void;
+  solo: boolean;
+  soloMode: "single" | "mirror" | "sequential";
+  onSoloMode: (mode: "single" | "mirror" | "sequential") => void;
   duo: boolean;
   segStatus: SegStatus;
   vfStyle: ViewfinderStyle;
@@ -30,6 +33,7 @@ interface DockProps {
 }
 
 const TABS: Array<{ id: PanelId; label: string; icon: typeof Camera }> = [
+  { id: "frame", label: "Photo", icon: FrameIcon },
   { id: "backdrop", label: "Backdrop", icon: ImageIcon },
   { id: "filter", label: "Filter", icon: Palette },
   { id: "camera", label: "Camera", icon: Camera },
@@ -54,6 +58,7 @@ export function Dock(p: DockProps) {
             {p.panel === "backdrop" && (
               <BackdropPanel settings={p.settings} duo={p.duo} segStatus={p.segStatus} onChange={p.onSettings} />
             )}
+            {p.panel === "frame" && <FramePanel settings={p.settings} onChange={p.onSettings} solo={p.solo} soloMode={p.soloMode} onSoloMode={p.onSoloMode} />}
             {p.panel === "filter" && <FilterPanel settings={p.settings} onChange={p.onSettings} />}
             {p.panel === "camera" && (
               <CameraPanel

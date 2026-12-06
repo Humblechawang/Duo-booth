@@ -1,17 +1,17 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence } from "framer-motion";
-import { Check, ChevronLeft, Film, Link2, Loader2, Volume2, VolumeX } from "lucide-react";
+import { Check, ChevronLeft, Film, Link2, Loader2, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 import { useCamera } from "@/hooks/useCamera";
 import { useCopy } from "@/hooks/useCopy";
 import { useDuoSession } from "@/hooks/useDuoSession";
 import { useHeartTrigger } from "@/hooks/useHeartTrigger";
 import { useShotSequence } from "@/hooks/useShotSequence";
 import { playShutter, playTick, unlockAudio } from "@/lib/booth/audio";
-import { DEFAULT_SETTINGS, SHOT_COUNT, SOLO_ROOM } from "@/lib/booth/config";
-import type { BoothSettings, Shot, TriggerMode, ViewfinderStyle } from "@/lib/booth/types";
+import { DEFAULT_SETTINGS, PAUSE_MS, SOLO_ROOM } from "@/lib/booth/config";
+import type { BoothSettings, PhotoLayout, Shot, TriggerMode, ViewfinderStyle } from "@/lib/booth/types";
 import { LocalPipeline, type SegStatus } from "@/lib/canvas/pipeline";
 import { canvasToBlob } from "@/lib/canvas/strip";
 import type { CtlMsg } from "@/lib/webrtc/protocol";
@@ -40,8 +40,11 @@ async function blobToCanvas(blob: Blob): Promise<HTMLCanvasElement> {
 export function BoothClient({ roomId }: { roomId: string }) {
   const isSolo = roomId === SOLO_ROOM;
 
-  const { video, status, error, start } = useCamera({ autoStart: "always" });
+  const { video, status, error, start, audioTrack, audioStatus, startAudio } = useCamera({ autoStart: "always", withAudio: !isSolo });
   const [settings, setSettings] = useState<BoothSettings>(DEFAULT_SETTINGS);
+  const [soloMode, setSoloMode] = useState<"single" | "mirror" | "sequential">("single");
+  const [micMuted, setMicMuted] = useState(false);
+  const [remoteAudioOn, setRemoteAudioOn] = useState(true);
   const settingsRev = useRef(0);
   const [mirror, setMirror] = useState(true);
   const [vfStyle, setVfStyle] = useState<ViewfinderStyle>("clean");
@@ -60,6 +63,7 @@ export function BoothClient({ roomId }: { roomId: string }) {
   const [remoteHeart, setRemoteHeart] = useState(false);
   const [stillsVersion, setStillsVersion] = useState(0);
   const { copied, copy } = useCopy();
+  const sequenceCount = settings.shotCount * (isSolo && soloMode === "sequential" ? 2 : 1);
 
   const pipelineRef = useRef<LocalPipeline | null>(null);
   const localStills = useRef<Array<HTMLCanvasElement | undefined>>([]);
@@ -77,27 +81,44 @@ export function BoothClient({ roomId }: { roomId: string }) {
     setRoomUrl(`${window.location.origin}/booth/${roomId}`);
   }, [roomId]);
 
+  useEffect(() => {
+    if (!audioTrack) return;
+    setMicMuted(!audioTrack.enabled);
+  }, [audioTrack]);
+
+  const toggleMicrophone = () => {
+    if (!audioTrack) {
+      void startAudio();
+      return;
+    }
+    audioTrack.enabled = !audioTrack.enabled;
+    setMicMuted(!audioTrack.enabled);
+  };
+
   // ---- local picture pipeline -----------------------------------------
   useEffect(() => {
     if (!video) return;
     const p = new LocalPipeline();
     p.onSegStatus = setSegStatus;
     pipelineRef.current = p;
-    p.start(video, { duo: !isSolo, slot: 0, layout: "split", backdrop: "camera", mirror: true });
+    const splitSolo = isSolo && soloMode !== "single";
+    p.start(video, { duo: !isSolo || splitSolo, slot: 0, layout: "split", backdrop: "camera", mirror: true });
     setLiveCanvas(p.canvas);
-    setStream(isSolo ? null : p.captureStream());
+    const outgoing = isSolo ? null : p.captureStream();
+    if (outgoing && audioTrack) outgoing.addTrack(audioTrack);
+    setStream(outgoing);
     return () => {
       p.stop();
       pipelineRef.current = null;
       setLiveCanvas(null);
       setStream(null);
     };
-  }, [video, isSolo]);
+  }, [video, isSolo, soloMode, audioTrack]);
 
   // ---- shared settings & partner link ---------------------------------
   const sessionRef = useRef<ReturnType<typeof useDuoSession> | null>(null);
 
-  const session = useDuoSession(roomId, !isSolo, stream, {
+  const session = useDuoSession(roomId, !isSolo && audioStatus !== "requesting", stream, {
     onCtl: (msg: CtlMsg) => {
       if (msg.t === "settings") {
         if (msg.rev > settingsRev.current) {
@@ -108,7 +129,7 @@ export function BoothClient({ roomId }: { roomId: string }) {
         // If both pressed at once, the host's schedule wins.
         if (initiatedByMe.current && sessionRef.current?.slot === 0) return;
         initiatedByMe.current = false;
-        beginShoot(msg.startAt, msg.timer);
+        beginShoot(msg.startAt, msg.timer, msg.count);
       } else if (msg.t === "cancel") {
         seq.cancel();
       } else if (msg.t === "heart") {
@@ -126,13 +147,29 @@ export function BoothClient({ roomId }: { roomId: string }) {
   });
   sessionRef.current = session;
   const { link, slot, stats, remoteVideo, peer, signalKind } = session;
+
+  useEffect(() => {
+    if (!remoteVideo) return;
+    remoteVideo.muted = !remoteAudioOn;
+    if (remoteAudioOn) void remoteVideo.play().catch(() => setRemoteAudioOn(false));
+  }, [remoteVideo, remoteAudioOn]);
+
+  const enableRemoteAudio = () => {
+    const next = !remoteAudioOn;
+    setRemoteAudioOn(next);
+    if (remoteVideo && next) {
+      remoteVideo.muted = false;
+      void remoteVideo.play().catch(() => say("Tap the speaker again to allow audio playback."));
+    }
+  };
   const connected = !isSolo && link === "connected";
 
   useEffect(() => {
+    const splitSolo = isSolo && soloMode !== "single";
     pipelineRef.current?.update({
-      duo: !isSolo, slot, layout: settings.layout, backdrop: settings.backdrop, mirror,
+      duo: !isSolo || splitSolo, slot, layout: settings.layout, backdrop: settings.backdrop, mirror,
     });
-  }, [isSolo, slot, settings.layout, settings.backdrop, mirror]);
+  }, [isSolo, soloMode, slot, settings.layout, settings.backdrop, mirror]);
 
   const changeSettings = useCallback(
     (patch: Partial<BoothSettings>) => {
@@ -166,6 +203,8 @@ export function BoothClient({ roomId }: { roomId: string }) {
 
   const seq = useShotSequence({
     clock,
+    shotCount: sequenceCount,
+    pauseAfterShot: (index) => isSolo && soloMode === "sequential" && index === settings.shotCount - 1 ? 6000 : PAUSE_MS,
     onTick: (n) => soundOn && playTick(n === 1),
     onShutter: () => {
       setFlashKey((k) => k + 1);
@@ -177,6 +216,9 @@ export function BoothClient({ roomId }: { roomId: string }) {
       if (!still) return false;
       localStills.current[i] = still;
       bump();
+      if (isSolo && soloMode === "sequential" && i === settings.shotCount - 1) {
+        say("First side done â€” move to the other side for the next countdown.");
+      }
       if (!isSolo && peer) {
         canvasToBlob(still, "image/jpeg", 0.92)
           .then((b) => peer.sendStill(i, b))
@@ -190,29 +232,29 @@ export function BoothClient({ roomId }: { roomId: string }) {
     onComplete: () => setDeveloping(true),
   });
 
-  function beginShoot(startAt: number, timerSec: number) {
+  function beginShoot(startAt: number, timerSec: number, count = sequenceCount) {
     localStills.current = [];
     remoteStills.current = [];
     setDeveloping(false);
     setEditorOpen(false);
     setPanel(null);
     bump();
-    void seq.start({ startAt, timerMs: timerSec * 1000 });
+    void seq.start({ startAt, timerMs: timerSec * 1000, shotCount: count });
   }
 
   const startShoot = useCallback(() => {
     unlockAudio();
     if (isSolo || !peer) {
-      beginShoot(localClock.now() + 150, settings.timer);
+      beginShoot(localClock.now() + 150, settings.timer, sequenceCount);
       return;
     }
     const lead = Math.max(350, Math.round((peer.rttMs ?? 80) * 1.5) + 250);
     const startAt = peer.clock.now() + lead;
     initiatedByMe.current = true;
-    peer.sendCtl({ t: "shoot", id: crypto.randomUUID().slice(0, 6), startAt, timer: settings.timer, from: slot });
-    beginShoot(startAt, settings.timer);
+    peer.sendCtl({ t: "shoot", id: crypto.randomUUID().slice(0, 6), startAt, timer: settings.timer, count: sequenceCount, from: slot });
+    beginShoot(startAt, settings.timer, sequenceCount);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSolo, peer, settings.timer, slot]);
+  }, [isSolo, peer, settings.timer, sequenceCount, slot]);
 
   const cancelShoot = useCallback(() => {
     seq.cancel();
@@ -236,12 +278,14 @@ export function BoothClient({ roomId }: { roomId: string }) {
     void stillsVersion;
     const mine = localStills.current;
     const theirs = remoteStills.current;
-    const have = (a: Array<HTMLCanvasElement | undefined>) => Array.from({ length: SHOT_COUNT }).every((_, i) => a[i]);
-    if (!have(mine)) return null;
-    if (isSolo) return mine.map((a) => ({ a: a!, b: null }));
-    if (!have(theirs)) return null;
+    const have = (a: Array<HTMLCanvasElement | undefined>, count: number) => Array.from({ length: count }).every((_, i) => a[i]);
+    if (!have(mine, sequenceCount)) return null;
+    if (isSolo && soloMode === "sequential") return Array.from({ length: settings.shotCount }, (_, i) => ({ a: mine[i]!, b: mine[i + settings.shotCount]! }));
+    if (isSolo && soloMode === "mirror") return mine.slice(0, settings.shotCount).map((a) => ({ a: a!, b: a! }));
+    if (isSolo) return mine.slice(0, settings.shotCount).map((a) => ({ a: a!, b: null }));
+    if (!have(theirs, sequenceCount)) return null;
     return mine.map((m, i) => (slot === 0 ? { a: m!, b: theirs[i]! } : { a: theirs[i]!, b: m! }));
-  }, [stillsVersion, isSolo, slot]);
+  }, [stillsVersion, isSolo, soloMode, settings.shotCount, sequenceCount, slot]);
 
   useEffect(() => {
     if (developing && shots) {
@@ -314,7 +358,10 @@ export function BoothClient({ roomId }: { roomId: string }) {
   // ---- what to draw ---------------------------------------------------
   const duoLive = !isSolo && !!remoteVideo && connected;
   const left = isSolo ? liveCanvas : duoLive ? (slot === 0 ? liveCanvas : remoteVideo) : liveCanvas;
-  const right = isSolo || !duoLive ? null : slot === 0 ? remoteVideo : liveCanvas;
+  const right = isSolo ? (soloMode !== "single" ? liveCanvas : null) : !duoLive ? null : slot === 0 ? remoteVideo : liveCanvas;
+  const viewfinderLayout: "single" | "split" | "stacked" = isSolo && soloMode === "single" ? "single" : settings.photoLayout === "stacked" ? "stacked" : "split";
+  const viewfinderAspect = viewfinderLayout === "stacked" ? 1 / 3 : 4 / 3;
+  const sequentialSide = soloMode === "sequential" && seq.active ? (seq.state.shotIndex < settings.shotCount ? "LEFT SIDE ? first takes" : "RIGHT SIDE ? next takes") : null;
 
   const counting = seq.state.status === "counting" ? seq.state.count : null;
   const thumbs = localStills.current;
@@ -341,16 +388,35 @@ export function BoothClient({ roomId }: { roomId: string }) {
 
         <div className="pointer-events-auto flex items-center gap-2">
           {seq.active ? (
-            <ShotTray shots={thumbs} total={SHOT_COUNT} />
+            <ShotTray shots={thumbs} total={sequenceCount} />
           ) : (
             <>
               <div className="glass-chip px-3.5 py-2 font-mono text-xs tracking-wide">{isSolo ? "Solo" : roomId}</div>
+              {isSolo && (
+                <div className="glass-chip flex items-center gap-1 p-1" aria-label="Solo capture mode">
+                  {([["single", "Single"], ["mirror", "Twin"], ["sequential", "Two takes"]] as const).map(([mode, label]) => (
+                    <button key={mode} onClick={() => setSoloMode(mode)} disabled={seq.active} aria-pressed={soloMode === mode} className={`focus-ring rounded-full px-2.5 py-1.5 text-[10px] font-medium transition ${soloMode === mode ? "bg-white text-charcoal" : "text-white/70 hover:text-white"}`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
               {!isSolo && <LinkBadge link={link} stats={stats} />}
             </>
           )}
         </div>
 
         <div className="pointer-events-auto flex items-center gap-2">
+          {!isSolo && (
+            <>
+              <button onClick={toggleMicrophone} disabled={audioStatus === "requesting"} title={audioStatus === "error" ? "Microphone unavailable â€” click to retry" : micMuted ? "Unmute microphone" : "Mute microphone"} aria-label={audioStatus === "error" ? "Retry microphone access" : micMuted ? "Unmute microphone" : "Mute microphone"} className="glass-chip focus-ring grid h-9 w-9 place-items-center disabled:opacity-50">
+                {micMuted || audioStatus === "error" ? <MicOff className="h-4 w-4" aria-hidden /> : <Mic className="h-4 w-4" aria-hidden />}
+              </button>
+              <button onClick={enableRemoteAudio} title={remoteAudioOn ? "Mute your partner" : "Hear your partner"} aria-label={remoteAudioOn ? "Mute your partner" : "Hear your partner"} className="glass-chip focus-ring grid h-9 w-9 place-items-center">
+                {remoteAudioOn ? <Volume2 className="h-4 w-4" aria-hidden /> : <VolumeX className="h-4 w-4" aria-hidden />}
+              </button>
+            </>
+          )}
           {shots && !seq.active && !editorOpen && (
             <button onClick={() => setEditorOpen(true)} className="glass-chip focus-ring flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium">
               <Film className="h-4 w-4" aria-hidden />
@@ -378,11 +444,13 @@ export function BoothClient({ roomId }: { roomId: string }) {
           right={right}
           grade={settings.grade}
           strength={settings.strength}
-          layout={isSolo ? "single" : "split"}
+          layout={viewfinderLayout}
           className="rounded-[28px] shadow-viewfinder"
-          style={{ width: "min(calc(100vw - 24px), calc(min(80dvh, 100dvh - 210px) * 1.3333))", aspectRatio: "4 / 3" }}
+          style={{ width: `min(calc(100vw - 24px), calc(min(80dvh, 100dvh - 210px) * ${viewfinderAspect}))`, aspectRatio: `${viewfinderAspect}` }}
         >
+          <div aria-hidden className={`pointer-events-none absolute inset-1.5 z-[5] border-[5px] ${settings.frame === "noir" ? "border-[#171719]" : settings.frame === "film" ? "border-[#382719]" : settings.frame === "kraft" ? "border-[#c7a17a]" : settings.frame === "blush" ? "border-[#f3cbd2]" : settings.frame === "midnight" ? "border-[#d6ba77]" : "border-[#f8f6ef]"}`} />
           <ViewfinderOverlay style={vfStyle} grid={grid} busy={seq.active} />
+          {sequentialSide && <div role="status" className="absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-full bg-black/55 px-4 py-2 text-xs font-semibold tracking-wide text-white backdrop-blur-md">{sequentialSide}</div>}
           <CameraGate status={status} error={error} onStart={start} />
           {status === "ready" && !isSolo && !duoLive && !seq.active && roomUrl && (
             <InviteCard roomId={roomId} roomUrl={roomUrl} localOnly={signalKind === "local"} />
@@ -393,9 +461,9 @@ export function BoothClient({ roomId }: { roomId: string }) {
                 {heart.status === "failed"
                   ? "Heart detection isn't available here"
                   : heart.status === "loading"
-                    ? "Loading heart detection…"
+                    ? "Loading heart detectionâ€¦"
                     : localHeart
-                      ? "Hold it…"
+                      ? "Hold itâ€¦"
                       : isSolo
                         ? "Make a heart with your hands"
                         : "Make a heart together"}
@@ -405,13 +473,13 @@ export function BoothClient({ roomId }: { roomId: string }) {
           <CountdownOverlay
             count={counting}
             flashKey={flashKey}
-            progress={seq.active ? { index: seq.state.shotIndex, total: SHOT_COUNT } : null}
+            progress={seq.active ? { index: seq.state.shotIndex, total: sequenceCount } : null}
           />
           {developing && (
             <div className="absolute inset-0 z-30 grid place-items-center bg-black/50 backdrop-blur-sm">
               <div className="glass flex items-center gap-2.5 rounded-full px-4 py-2.5 text-sm font-medium">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                Developing your photos…
+                Developing your photosâ€¦
               </div>
             </div>
           )}
@@ -427,12 +495,13 @@ export function BoothClient({ roomId }: { roomId: string }) {
       <Dock
         panel={panel} onPanel={setPanel}
         settings={settings} onSettings={changeSettings}
+        solo={isSolo} soloMode={soloMode} onSoloMode={setSoloMode}
         duo={!isSolo} segStatus={segStatus}
         vfStyle={vfStyle} onVfStyle={setVfStyle}
         mirror={mirror} onMirror={setMirror} grid={grid} onGrid={setGrid}
         trigger={trigger} onTrigger={setTrigger} heartStatus={heart.status}
         active={seq.active} disabled={shutterDisabled}
-        shutterHint={!isSolo && !connected ? "Waiting for your partner" : "Take 4 photos (Space)"}
+        shutterHint={!isSolo && !connected ? "Waiting for your partner" : `Take ${sequenceCount} ${sequenceCount === 1 ? "photo" : "photos"} (Space)`}
         onShutter={onShutter}
       />
 
@@ -441,6 +510,8 @@ export function BoothClient({ roomId }: { roomId: string }) {
           <Editor
             key="editor"
             shots={shots}
+            initialFrame={settings.frame}
+            initialPhotoLayout={settings.photoLayout}
             initialGrade={settings.grade}
             initialStrength={settings.strength}
             onClose={() => setEditorOpen(false)}

@@ -153,18 +153,23 @@ export class DuoPeer {
       const sender = pc.addTrack(track, this.localStream!);
       void this.tuneSender(sender);
     }
+    const audioTrack = this.localStream?.getAudioTracks()[0];
+    if (audioTrack) {
+      const sender = pc.addTrack(audioTrack, this.localStream!);
+      void this.tuneSender(sender, true);
+    }
     return pc;
   }
 
   /** Favor low delay over resolution: 30 fps, capped bitrate, no downscale stalls. */
-  private async tuneSender(sender: RTCRtpSender) {
+  private async tuneSender(sender: RTCRtpSender, audio = false) {
     try {
       const p = sender.getParameters();
       p.encodings = p.encodings?.length ? p.encodings : [{}];
-      p.encodings[0].maxBitrate = 2_500_000;
-      p.encodings[0].maxFramerate = 30;
+      p.encodings[0].maxBitrate = audio ? 64_000 : 2_500_000;
+      if (!audio) p.encodings[0].maxFramerate = 30;
       p.encodings[0].networkPriority = "high";
-      (p as RTCRtpSendParameters & { degradationPreference?: string }).degradationPreference = "maintain-framerate";
+      if (!audio) (p as RTCRtpSendParameters & { degradationPreference?: string }).degradationPreference = "maintain-framerate";
       await sender.setParameters(p);
     } catch {
       /* not supported everywhere */

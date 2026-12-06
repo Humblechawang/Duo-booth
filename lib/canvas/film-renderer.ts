@@ -11,10 +11,10 @@ import { GRADES, type GradeParams } from "./grades";
  * for ImageBitmap, which would invert the image.)
  */
 export type FrameSource = HTMLVideoElement | HTMLCanvasElement;
-export type RenderLayout = "single" | "split";
+export type RenderLayout = "single" | "split" | "stacked";
 
 export interface RenderOptions {
-  /** `single`: one cropped image fills the canvas. `split`: two halves. */
+  /** Single picture, left/right halves, or portrait halves stacked vertically. */
   layout: RenderLayout;
   grade: GradeId | GradeParams;
   /** Mirror the left image (selfie view). Default true. */
@@ -268,6 +268,7 @@ export class FilmRenderer {
 
   private drawRegion(
     x: number,
+    y: number,
     w: number,
     h: number,
     tex: WebGLTexture,
@@ -283,7 +284,7 @@ export class FilmRenderer {
     if (!sw || !sh) return;
     const crop = coverCrop(sw, sh, w / h);
 
-    gl.viewport(x, 0, w, h);
+    gl.viewport(x, y, w, h);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, tex);
 
@@ -335,19 +336,26 @@ export class FilmRenderer {
     this.upload(this.texLeft, left);
 
     if (opts.layout === "single") {
-      this.drawRegion(0, W, H, this.texLeft, left, flipLeft, params, time, k);
+      this.drawRegion(0, 0, W, H, this.texLeft, left, flipLeft, params, time, k);
       return;
     }
 
-    const half = Math.floor(W / 2);
-    this.drawRegion(0, half, H, this.texLeft, left, flipLeft, params, time, k);
+    const stacked = opts.layout === "stacked";
+    const half = Math.floor(stacked ? H : W / 2);
+    const first = stacked
+      ? { x: 0, y: H - half, w: W, h: half }
+      : { x: 0, y: 0, w: half, h: H };
+    const second = stacked
+      ? { x: 0, y: 0, w: W, h: H - half }
+      : { x: half, y: 0, w: W - half, h: H };
+    this.drawRegion(first.x, first.y, first.w, first.h, this.texLeft, left, flipLeft, params, time, k);
 
     if (opts.right) {
       this.upload(this.texRight, opts.right);
-      this.drawRegion(half, W - half, H, this.texRight, opts.right, flipRight, params, time, k);
+      this.drawRegion(second.x, second.y, second.w, second.h, this.texRight, opts.right, flipRight, params, time, k);
     } else {
-      // Nobody on the right yet: mirror the left picture so it is never empty.
-      this.drawRegion(half, W - half, H, this.texLeft, left, !flipLeft, params, time, k);
+      // Nobody on the second side yet: mirror the picture so the preview is never empty.
+      this.drawRegion(second.x, second.y, second.w, second.h, this.texLeft, left, !flipLeft, params, time, k);
     }
   }
 

@@ -15,6 +15,7 @@ interface Options {
   onShutter?: () => void;
   onComplete: () => void;
   shotCount?: number;
+  pauseAfterShot?: (index: number, total: number) => number;
 }
 
 const IDLE: SequenceState = { status: "idle", shotIndex: 0, count: null };
@@ -23,12 +24,12 @@ export interface StartArgs {
   /** When the first countdown begins, on `clock`. Both people pass the same value. */
   startAt: number;
   timerMs: number;
+  shotCount?: number;
 }
 
 /**
- * Every shot has an absolute capture time derived from `startAt`, so two
- * devices that agree on the clock fire the shutter at the same instant:
- *   captureAt(i) = startAt + timer + i * (timer + pause)
+ * Each capture follows the shared countdown clock. A caller may lengthen a
+ * pause (for example, to let a solo user move to the other side of the frame).
  */
 export function useShotSequence(options: Options) {
   const [state, setState] = useState<SequenceState>(IDLE);
@@ -45,17 +46,17 @@ export function useShotSequence(options: Options) {
     setState(IDLE);
   }, []);
 
-  const start = useCallback(async ({ startAt, timerMs }: StartArgs) => {
+  const start = useCallback(async ({ startAt, timerMs, shotCount: requestedCount }: StartArgs) => {
     abortRef.current?.abort();
     const ac = new AbortController();
     abortRef.current = ac;
     const { clock, shotCount = SHOT_COUNT } = optsRef.current;
+    const shotTotal = requestedCount ?? shotCount;
     const ticks = Math.ceil(timerMs / 1000);
-    const period = timerMs + PAUSE_MS;
+    let captureAt = startAt + timerMs;
 
     try {
-      for (let i = 0; i < shotCount; i++) {
-        const captureAt = startAt + timerMs + i * period;
+      for (let i = 0; i < shotTotal; i++) {
         for (let n = ticks; n >= 1; n--) {
           await sleepUntil(captureAt - n * 1000, clock, ac.signal);
           setState({ status: "counting", shotIndex: i, count: n });
@@ -67,12 +68,14 @@ export function useShotSequence(options: Options) {
         optsRef.current.onShutter?.();
         if (!optsRef.current.onShot(i)) throw new Error("capture-failed");
 
-        if (i < shotCount - 1) {
+        if (i < shotTotal - 1) {
           setState({ status: "pause", shotIndex: i, count: null });
-          await sleepUntil(captureAt + PAUSE_MS, clock, ac.signal);
+          const pauseMs = optsRef.current.pauseAfterShot?.(i, shotTotal) ?? PAUSE_MS;
+          captureAt += pauseMs + timerMs;
+          await sleepUntil(captureAt - timerMs, clock, ac.signal);
         }
       }
-      setState({ status: "done", shotIndex: shotCount - 1, count: null });
+      setState({ status: "done", shotIndex: shotTotal - 1, count: null });
       optsRef.current.onComplete();
     } catch (e) {
       if (!isAbortError(e)) console.error(e);

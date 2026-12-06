@@ -1,6 +1,8 @@
 import type { Rect } from "./effects";
+import type { FrameId, PhotoLayout } from "@/lib/booth/types";
+export type { FrameId } from "@/lib/booth/types";
 
-export type Format = "strip" | "grid";
+export type Format = "strip" | "grid" | "scrapbook";
 
 export interface Layout {
   width: number;
@@ -13,29 +15,51 @@ export const CELL = { w: 1440, h: 1080 } as const;
 const PAD = 90;
 const GAP = 36;
 
-export function layoutFor(format: Format, n: number): Layout {
+export function layoutFor(format: Format, n: number, photoLayout: PhotoLayout = "side-by-side"): Layout {
+  const cell = photoLayout === "stacked" ? { w: 720, h: 2160 } : CELL;
+  const pad = photoLayout === "stacked" ? 54 : PAD;
+  const gap = photoLayout === "stacked" ? 24 : GAP;
   if (format === "grid") {
     const cols = 2, rows = Math.ceil(n / cols), footerH = 300;
-    const width = PAD * 2 + CELL.w * cols + GAP * (cols - 1);
+    const width = pad * 2 + cell.w * cols + gap * (cols - 1);
     const rects = Array.from({ length: n }, (_, i) => ({
-      x: PAD + (i % cols) * (CELL.w + GAP),
-      y: PAD + Math.floor(i / cols) * (CELL.h + GAP),
-      w: CELL.w,
-      h: CELL.h,
+      x: pad + (i % cols) * (cell.w + gap),
+      y: pad + Math.floor(i / cols) * (cell.h + gap),
+      w: cell.w,
+      h: cell.h,
     }));
-    const bodyH = rows * CELL.h + (rows - 1) * GAP;
-    return { width, height: PAD + bodyH + footerH, rects, footer: { x: 0, y: PAD + bodyH, w: width, h: footerH } };
+    const bodyH = rows * cell.h + (rows - 1) * gap;
+    return { width, height: pad + bodyH + footerH, rects, footer: { x: 0, y: pad + bodyH, w: width, h: footerH } };
   }
-  const footerH = 360;
+  if (format === "scrapbook") {
+    const rects: Rect[] = [];
+    const width = pad * 2 + cell.w * 3 + gap * 2;
+    if (n >= 3) {
+      rects.push({ x: pad, y: pad, w: cell.w * 2 + gap, h: cell.h * 2 + gap });
+      rects.push({ x: pad + cell.w * 2 + gap * 2, y: pad, w: cell.w, h: cell.h });
+      rects.push({ x: pad + cell.w * 2 + gap * 2, y: pad + cell.h + gap, w: cell.w, h: cell.h });
+      for (let i = 3; i < n; i++) {
+        const j = i - 3;
+        rects.push({ x: pad + j * (cell.w + gap), y: pad + cell.h * 2 + gap * 2, w: cell.w, h: cell.h });
+      }
+      const bodyH = cell.h * 3 + gap * 2;
+      const footerH = photoLayout === "stacked" ? 240 : 300;
+      return { width, height: pad + bodyH + footerH, rects, footer: { x: 0, y: pad + bodyH, w: width, h: footerH } };
+    }
+    for (let i = 0; i < n; i++) rects.push({ x: pad + i * (cell.w + gap), y: pad, w: cell.w, h: cell.h });
+    const bodyH = n ? cell.h : 0;
+    const footerH = photoLayout === "stacked" ? 240 : 300;
+    const compactWidth = pad * 2 + n * cell.w + Math.max(0, n - 1) * gap;
+    return { width: compactWidth, height: pad + bodyH + footerH, rects, footer: { x: 0, y: pad + bodyH, w: compactWidth, h: footerH } };
+  }
+  const footerH = photoLayout === "stacked" ? 288 : 360;
   const rects = Array.from({ length: n }, (_, i) => ({
-    x: PAD, y: PAD + i * (CELL.h + GAP), w: CELL.w, h: CELL.h,
+    x: pad, y: pad + i * (cell.h + gap), w: cell.w, h: cell.h,
   }));
-  const bodyH = n * CELL.h + (n - 1) * GAP;
-  const width = CELL.w + PAD * 2;
-  return { width, height: PAD + bodyH + footerH, rects, footer: { x: 0, y: PAD + bodyH, w: width, h: footerH } };
+  const bodyH = n * cell.h + (n - 1) * gap;
+  const width = cell.w + pad * 2;
+  return { width, height: pad + bodyH + footerH, rects, footer: { x: 0, y: pad + bodyH, w: width, h: footerH } };
 }
-
-export type FrameId = "classic" | "noir" | "film" | "kraft" | "blush" | "midnight";
 
 export interface FrameDef {
   id: FrameId;

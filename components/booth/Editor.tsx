@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import {
   Download, Frame as FrameIcon, Loader2, Palette, RotateCcw, Share2, Smile, Sparkles, Trash2, Type, X,
 } from "lucide-react";
-import type { GradeId, Shot } from "@/lib/booth/types";
+import type { GradeId, PhotoLayout, Shot } from "@/lib/booth/types";
 import { NO_EFFECTS, type EffectsState } from "@/lib/canvas/effects";
 import { FRAMES, type Format, type FrameId } from "@/lib/canvas/frames";
 import { GRADE_LIST } from "@/lib/canvas/grades";
@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils";
 
 interface EditorProps {
   shots: Shot[];
+  initialFrame: FrameId;
+  initialPhotoLayout: PhotoLayout;
   initialGrade: GradeId;
   initialStrength: number;
   onClose: () => void;
@@ -84,6 +86,26 @@ function Swatch({ selected, swatch, label, onClick }: { selected: boolean; swatc
   );
 }
 
+function FrameSwatch({ selected, label, kind, onClick }: { selected: boolean; label: string; kind: string; onClick: () => void }) {
+  const looks: Record<string, string> = {
+    classic: "bg-[#f8f6ef]", noir: "bg-[#171719]", film: "bg-[#382719]",
+    kraft: "bg-[#c7a17a]", blush: "bg-[#f3cbd2]", midnight: "bg-[#14203b]",
+  };
+  return (
+    <button onClick={onClick} aria-pressed={selected} className="focus-ring group flex flex-col items-center gap-2">
+      <span className={cn("relative block h-[76px] w-[58px] overflow-hidden rounded-[7px] p-[5px] shadow-[0_8px_20px_rgba(0,0,0,.22)] ring-2 ring-offset-2 ring-offset-[#0b0b0d] transition-all", looks[kind] ?? "bg-[#f8f6ef]", selected ? "ring-white" : "ring-white/15 group-hover:ring-white/45")}>
+        <span className={cn("relative block h-[53px] overflow-hidden", kind === "blush" ? "rounded-[5px]" : "rounded-[2px]", kind === "noir" ? "bg-[#c7bfb2]" : kind === "midnight" ? "bg-[#6a7895]" : "bg-[#b78567]")}>
+          <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_55%_34%,rgba(255,222,177,.7),transparent_26%),linear-gradient(145deg,rgba(247,188,144,.35),rgba(38,32,41,.3))]" />
+          <span className="absolute bottom-0 left-1/2 h-full w-px bg-white/25" />
+        </span>
+        {kind === "film" && <span className="absolute inset-y-1 left-1 flex flex-col justify-around">{[0, 1, 2].map((x) => <i key={x} className="h-1 w-1 rounded-[1px] bg-[#eee0c6]" />)}</span>}
+        <span className={cn("absolute bottom-[5px] left-0 right-0 text-center font-serif text-[6px] italic", ["noir", "film", "midnight"].includes(kind) ? "text-white/75" : "text-[#453832]/75")}>the good days</span>
+      </span>
+      <span className={cn("max-w-[72px] truncate text-[11px]", selected ? "text-white" : "text-white/60")}>{label}</span>
+    </button>
+  );
+}
+
 const svgUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
 /** Corner positions of a (rotated) sticker box, in layout units. */
@@ -101,10 +123,11 @@ function inside(s: Sticker, fonts: FontSet, px: number, py: number) {
   return Math.abs(lx) <= w / 2 + 8 && Math.abs(ly) <= h / 2 + 8;
 }
 
-export function Editor({ shots, initialGrade, initialStrength, onClose, onRetake }: EditorProps) {
+export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, initialStrength, onClose, onRetake }: EditorProps) {
   const [tab, setTab] = useState<Tab>("frame");
   const [format, setFormat] = useState<Format>("strip");
-  const [frame, setFrame] = useState<FrameId>("classic");
+  const [photoLayout, setPhotoLayout] = useState<PhotoLayout>(initialPhotoLayout);
+  const [frame, setFrame] = useState<FrameId>(initialFrame);
   const [grade, setGrade] = useState<GradeId>(initialGrade);
   const [strength, setStrength] = useState(initialStrength);
   const [fx, setFx] = useState<EffectsState>({ ...NO_EFFECTS });
@@ -139,7 +162,7 @@ export function Editor({ shots, initialGrade, initialStrength, onClose, onRetake
     () => ({ showDate, date, note, badge: { enabled: badgeOn, cityA, cityB, km } }),
     [showDate, date, note, badgeOn, cityA, cityB, km],
   );
-  const layout = useMemo(() => layoutOf(format, shots.length), [format, shots.length]);
+  const layout = useMemo(() => layoutOf(format, shots.length, photoLayout), [format, shots.length, photoLayout]);
   const ratio = layout.width / layout.height;
 
   useEffect(() => {
@@ -152,13 +175,13 @@ export function Editor({ shots, initialGrade, initialStrength, onClose, onRetake
   useEffect(() => {
     let cancelled = false;
     const t = setTimeout(async () => {
-      const c = await composeStrip({ shots, format, frame, grade, strength, effects: fx, stamp, scale: SCALE });
+      const c = await composeStrip({ shots, format, photoLayout, frame, grade, strength, effects: fx, stamp, scale: SCALE });
       if (cancelled) return;
       baseRef.current = c;
       setBaseVersion((v) => v + 1);
     }, baseRef.current ? 90 : 0);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [shots, format, frame, grade, strength, fx, stamp]);
+  }, [shots, format, photoLayout, frame, grade, strength, fx, stamp]);
 
   const ready = baseVersion > 0 && !!baseRef.current;
 
@@ -318,8 +341,11 @@ export function Editor({ shots, initialGrade, initialStrength, onClose, onRetake
     const p = (n: number) => String(n).padStart(2, "0");
     return `duo-booth-${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}-${p(date.getHours())}${p(date.getMinutes())}.png`;
   };
-  const renderFull = () =>
-    composeStrip({ shots, format, frame, grade, strength, effects: fx, stamp, stickers, scale: 1 }).then((c) => canvasToBlob(c));
+  const renderFull = () => {
+    const maxDimension = Math.max(layout.width, layout.height);
+    const exportScale = Math.min(1, 4096 / maxDimension);
+    return composeStrip({ shots, format, photoLayout, frame, grade, strength, effects: fx, stamp, stickers, scale: exportScale }).then((c) => canvasToBlob(c));
+  };
 
   const download = async () => {
     setBusy("download");
@@ -395,6 +421,11 @@ export function Editor({ shots, initialGrade, initialStrength, onClose, onRetake
 
         {/* Controls */}
         <div className="flex flex-col gap-5 px-4 pb-8 pt-4 text-white md:px-0 md:py-10 md:pr-8">
+          <div className="border-b border-white/10 pb-4 pr-12">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f39b78]">The finishing room</p>
+            <h1 className="mt-1.5 text-[22px] font-semibold tracking-[-0.04em]">Make it feel like yours</h1>
+            <p className="mt-1 text-[12px] text-white/45">Every change previews on your photo. Nothing is saved until you download.</p>
+          </div>
           <div role="tablist" aria-label="Editor sections" className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1">
             {TABS.map(({ id, label, icon: Icon }) => (
               <button
@@ -414,11 +445,19 @@ export function Editor({ shots, initialGrade, initialStrength, onClose, onRetake
           <div className="min-h-[220px]">
             {tab === "frame" && (
               <div className="flex flex-col gap-5">
+                <section className="flex flex-col gap-2">
+                  <h3 className="text-xs font-medium text-white/55">How the two sides meet</h3>
+                  <div role="radiogroup" aria-label="Photo composition" className="flex rounded-full bg-white/10 p-1">
+                    {([["side-by-side", "Side by side"], ["stacked", "Top and bottom"]] as const).map(([id, label]) => (
+                      <button key={id} role="radio" aria-checked={photoLayout === id} onClick={() => setPhotoLayout(id)} className={cn("focus-ring flex-1 rounded-full px-3 py-2 text-[12px] font-medium transition-colors", photoLayout === id ? "bg-white text-charcoal" : "text-white/70")}>{label}</button>
+                    ))}
+                  </div>
+                </section>
                 <div role="radiogroup" aria-label="Layout" className="flex rounded-full bg-white/10 p-1">
-                  {([["strip", "Strip of 4"], ["grid", "Grid 2×2"]] as const).map(([id, label]) => (
+                  {([["strip", "Photo strip"], ["grid", "Contact grid"], ["scrapbook", "Scrapbook"]] as const).map(([id, label]) => (
                     <button
                       key={id} role="radio" aria-checked={format === id} onClick={() => setFormat(id)}
-                      className={cn("focus-ring flex-1 rounded-full px-4 py-2 text-[13px] font-medium transition-colors", format === id ? "bg-white text-charcoal" : "text-white/70")}
+                      className={cn("focus-ring flex-1 rounded-full px-3 py-2 text-[12px] font-medium transition-colors", format === id ? "bg-white text-charcoal" : "text-white/70")}
                     >
                       {label}
                     </button>
@@ -426,9 +465,10 @@ export function Editor({ shots, initialGrade, initialStrength, onClose, onRetake
                 </div>
                 <div className="grid grid-cols-3 gap-y-4">
                   {FRAMES.map((f) => (
-                    <Swatch key={f.id} selected={frame === f.id} swatch={f.swatch} label={f.label} onClick={() => setFrame(f.id)} />
+                    <FrameSwatch key={f.id} selected={frame === f.id} kind={f.id} label={f.label} onClick={() => setFrame(f.id)} />
                   ))}
                 </div>
+                <p className="text-[11px] leading-relaxed text-white/45">Tap a print to try it. Your photo stays sharp while the frame updates.</p>
               </div>
             )}
 
@@ -445,6 +485,18 @@ export function Editor({ shots, initialGrade, initialStrength, onClose, onRetake
 
             {tab === "effects" && (
               <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                  <h3 className="text-xs font-medium text-white/55">Quick looks</h3>
+                  <div className="grid grid-cols-3 gap-2">
+                    {([
+                      { name: "Soft flash", value: { leak: 0.12, glow: 0.28, grain: 0.08, dust: 0, vignette: 0.1, date: false } },
+                      { name: "Golden hour", value: { leak: 0.42, glow: 0.22, grain: 0.16, dust: 0.03, vignette: 0.14, date: false } },
+                      { name: "Keepsake", value: { leak: 0.08, glow: 0.08, grain: 0.12, dust: 0.08, vignette: 0.2, date: true } },
+                    ] as const).map((preset) => (
+                      <button key={preset.name} onClick={() => setFx({ ...preset.value })} className="focus-ring rounded-xl border border-white/10 bg-gradient-to-br from-[#eac6a4]/20 via-white/[0.04] to-[#42354b]/30 px-2.5 py-3 text-left text-[11px] font-medium transition hover:border-white/30 hover:bg-white/10">{preset.name}</button>
+                    ))}
+                  </div>
+                </div>
                 <Slider label="Light leak" value={fx.leak} onChange={(v) => setFxKey("leak", v)} />
                 <Slider label="Soft glow" value={fx.glow} onChange={(v) => setFxKey("glow", v)} />
                 <Slider label="Film grain" value={fx.grain} onChange={(v) => setFxKey("grain", v)} />
@@ -479,7 +531,7 @@ export function Editor({ shots, initialGrade, initialStrength, onClose, onRetake
                   ))}
                 </div>
                 <p className="text-xs leading-relaxed text-white/45">
-                  Drag to move. Pull the corner handle to resize and rotate, or pinch with two fingers.
+                  Add as many stickers as you like. Add as many stickers as you like. Drag to move. Pull the corner handle to resize and rotate, or pinch with two fingers.
                 </p>
                 {selectedSticker && (
                   <div className="flex gap-2">
@@ -557,6 +609,9 @@ export function Editor({ shots, initialGrade, initialStrength, onClose, onRetake
               {busy === "download" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
               Download PNG
             </button>
+            <p className="text-center font-mono text-[10px] tracking-wide text-white/40">
+              PNG · {layout.width.toLocaleString()} × {layout.height.toLocaleString()} px · detail depends on your camera
+            </p>
             <div className="grid grid-cols-2 gap-2.5">
               {canShare && (
                 <button onClick={share} disabled={!!busy || !ready} className="glass-chip focus-ring flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium disabled:opacity-60">

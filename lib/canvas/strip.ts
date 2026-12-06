@@ -1,4 +1,4 @@
-import type { GradeId, Shot } from "@/lib/booth/types";
+import type { GradeId, PhotoLayout, Shot } from "@/lib/booth/types";
 import { gradeCanvas } from "./grade-cache";
 import { applyEffects, type EffectsState } from "./effects";
 import { FRAME_MAP, layoutFor, rrect, type Format, type FrameId, type Layout } from "./frames";
@@ -14,6 +14,7 @@ export interface StripStamp {
 export interface ComposeOptions {
   shots: Shot[];
   format: Format;
+  photoLayout?: PhotoLayout;
   frame: FrameId;
   grade: GradeId;
   strength: number;
@@ -99,8 +100,8 @@ export function formatBadge(b: StripStamp["badge"]): string | null {
   return `${a} ↔ ${c}${b.km ? ` • ${b.km.toLocaleString("en-US")} km` : ""}`;
 }
 
-export function layoutOf(format: Format, shots: number): Layout {
-  return layoutFor(format, shots);
+export function layoutOf(format: Format, shots: number, photoLayout: PhotoLayout = "side-by-side"): Layout {
+  return layoutFor(format, shots, photoLayout);
 }
 
 export function drawStickers(ctx: CanvasRenderingContext2D, stickers: Sticker[], fonts: FontSet) {
@@ -112,7 +113,8 @@ export async function composeStrip(o: ComposeOptions): Promise<HTMLCanvasElement
   const fonts = await loadFonts();
   const scale = o.scale ?? 1;
   const frame = FRAME_MAP[o.frame];
-  const layout = layoutFor(o.format, o.shots.length);
+  const photoLayout = o.photoLayout ?? "side-by-side";
+  const layout = layoutFor(o.format, o.shots.length, photoLayout);
   const { width, height } = layout;
 
   const canvas = document.createElement("canvas");
@@ -151,11 +153,19 @@ export async function composeStrip(o: ComposeOptions): Promise<HTMLCanvasElement
     ctx.clip();
     const a = gradeCanvas(shot.a, o.grade, o.strength, i * 2 + 1);
     if (shot.b) {
-      const half = inner.w / 2;
-      drawCoverRegion(ctx, a, inner.x, inner.y, half, inner.h);
-      drawCoverRegion(ctx, gradeCanvas(shot.b, o.grade, o.strength, i * 2 + 2), inner.x + half, inner.y, half, inner.h);
+      const b = gradeCanvas(shot.b, o.grade, o.strength, i * 2 + 2);
       ctx.fillStyle = border ? (frame.border?.color ?? "#000") : frame.id === "classic" ? "#FAF9F6" : "#000";
-      ctx.fillRect(inner.x + half - 3, inner.y, 6, inner.h);
+      if (photoLayout === "stacked") {
+        const half = inner.h / 2;
+        drawCoverRegion(ctx, a, inner.x, inner.y, inner.w, half);
+        drawCoverRegion(ctx, b, inner.x, inner.y + half, inner.w, inner.h - half);
+        ctx.fillRect(inner.x, inner.y + half - 3, inner.w, 6);
+      } else {
+        const half = inner.w / 2;
+        drawCoverRegion(ctx, a, inner.x, inner.y, half, inner.h);
+        drawCoverRegion(ctx, b, inner.x + half, inner.y, inner.w - half, inner.h);
+        ctx.fillRect(inner.x + half - 3, inner.y, 6, inner.h);
+      }
     } else {
       drawCoverRegion(ctx, a, inner.x, inner.y, inner.w, inner.h);
     }

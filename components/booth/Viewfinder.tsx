@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FilmRenderer, type FrameSource } from "@/lib/canvas/film-renderer";
 import type { GradeId } from "@/lib/booth/types";
-import { FRAME_ASPECT } from "@/lib/booth/config";
+import { FRAME_ASPECT, HALF_ASPECT } from "@/lib/booth/config";
 import { cn } from "@/lib/utils";
 
 interface ViewfinderProps {
@@ -13,7 +13,7 @@ interface ViewfinderProps {
   right?: FrameSource | null;
   grade: GradeId;
   strength?: number;
-  layout: "single" | "split";
+  layout: "single" | "split" | "stacked";
   className?: string;
   style?: React.CSSProperties;
   children?: React.ReactNode;
@@ -30,18 +30,18 @@ function ready(src: FrameSource | null | undefined): src is FrameSource {
 
 /**
  * Live, graded view. Both halves are sampled by one WebGL pass, so the film
- * look is identical for you and your partner. Parent supplies a 4:3 box.
+ * look is identical for you and your partner. The parent sets the layout aspect.
  */
 export function Viewfinder({
   left, right = null, grade, strength = 1, layout, className, style, children,
 }: ViewfinderProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ left, right, grade, strength, layout });
+  const live = useRef({ left, right, grade, strength, layout, aspect: layout === "stacked" ? HALF_ASPECT / 2 : FRAME_ASPECT });
   const [gpuError, setGpuError] = useState(false);
 
   useEffect(() => {
-    live.current = { left, right, grade, strength, layout };
+    live.current = { left, right, grade, strength, layout, aspect: layout === "stacked" ? HALF_ASPECT / 2 : FRAME_ASPECT };
   });
 
   useEffect(() => {
@@ -62,7 +62,7 @@ export function Viewfinder({
       const rect = wrap.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.max(2, Math.min(Math.round(rect.width * dpr), MAX_PREVIEW_WIDTH) & ~1);
-      const h = Math.round(w / FRAME_ASPECT);
+      const h = Math.round(w / live.current.aspect);
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -101,6 +101,9 @@ export function Viewfinder({
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-label="Live camera preview" />
       {layout === "split" && (
         <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 w-[3px] -translate-x-1/2 bg-black/60" />
+      )}
+      {layout === "stacked" && (
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 bg-black/60" />
       )}
       {gpuError && (
         <div className="absolute inset-0 z-10 grid place-items-center bg-charcoal p-6 text-center text-sm text-white/80">

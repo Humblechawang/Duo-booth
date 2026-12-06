@@ -22,19 +22,34 @@ Supabase project to see real separate cameras.)
 ### Connect real devices
 1. Create a free Supabase project. Nothing to configure: Realtime Broadcast and
    Presence work with the anon key and no tables.
-2. Put `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`.
-3. Optional: add a TURN server (`NEXT_PUBLIC_TURN_*`) for people behind strict
-   networks. Without TURN, roughly 10 to 20 percent of pairs can't connect.
-4. Deploy (Vercel works as is) and send the link.
+2. Put the project's URL and **publishable** key (or legacy anon key) in
+   `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`.
+   Never use a `service_role` or secret key in a `NEXT_PUBLIC_*` variable.
+3. Restart `npm run dev` after changing `.env.local`.
+4. Optional: configure a TURN server for people behind restrictive networks.
+   TURN credentials in `NEXT_PUBLIC_TURN_*` are visible to visitors, so use
+   short-lived credentials from your TURN provider rather than a permanent secret.
+5. To connect from another device, deploy the app to an HTTPS URL (Vercel works)
+   and set the same Supabase URL and publishable/anon key in the deployment's
+   environment variables. A `localhost` link only works on the device running
+   the development server.
 
 ## How two people join
 - Host presses **Open a Booth** and shares the link, the 6 character code
   (`k9x-2m4`), or the WhatsApp / Share buttons.
 - The partner opens the link, or pastes link/code into **Join** on the home page.
-- Either person can press the shutter. Backdrop, filter, strength and timer are
-  shared; mirror, grid and viewfinder style are personal.
-- Solo: **Solo / Test Mode** (`/booth/solo`) gives full single-person photos with
-  every backdrop, filter, frame and sticker.
+- Both people can talk while the booth is open. Allow microphone access, then
+  use the microphone and speaker controls in the booth; camera still works if
+  microphone access is denied.
+- Either person can press the shutter. Backdrop, filter, strength, timer and
+  print frame are shared; mirror, grid, viewfinder style and solo layout are
+  personal. Choose a print frame in the booth before the countdown; try all
+  edits in the live editor before downloading.
+- Solo: **Solo / Test Mode** (`/booth/solo`) offers a single portrait, a twin
+  print that repeats each pose, or **Two takes**, where each moment is captured
+  once on the left and again on the right. The two-take mode pauses 6 seconds
+  between sides so you can move and pose. Pick 1 to 6 moments, a side-by-side or
+  top-and-bottom composition, and a frame before starting.
 
 ## Backdrops
 - **My room**: no processing at all (fastest).
@@ -57,11 +72,14 @@ Supabase project to see real separate cameras.)
 
 ## After the shot
 The editor opens with: 6 frame styles (Classic, Noir, 35mm film, Kraft, Blush,
-Midnight), strip or 2x2 grid, 15 film filters you can still change, effects
-(light leak, glow, grain, dust, vignette, date stamp), 20 drawn stickers, 24
-emoji, text stickers, a footer note, date and city-to-city distance badge.
-Photos are stored ungraded, so filters and frames stay editable. Export is a
-full-resolution PNG, with Web Share on phones.
+Midnight), 1 to 6 captured moments, photo strip, contact grid or scrapbook print,
+side-by-side or top-and-bottom portraits, 15 film filters, effects (light leak,
+glow, grain, dust, vignette, date stamp), drawn stickers and emoji you can add
+without a placement limit, text stickers, a footer note, date and city-to-city
+distance badge. Download creates a full-resolution PNG up to 4096 pixels on its
+longest side; the exact dimensions depend on the number and arrangement of shots.
+Photos are stored ungraded, so filters and frames stay editable. Web Share is
+available on supported phones.
 
 ## Heart hands
 Toggle **Heart hands** in the dock. Solo: make a finger heart or a heart with

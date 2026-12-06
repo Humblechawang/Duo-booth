@@ -27,9 +27,47 @@ const serif = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "Duo Booth — a photo booth for two places",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://duo-booth.vercel.app"),
+  title: {
+    default: "Duo-booth | Online Photo Booth for Couples, Friends & Long Distance",
+    template: "%s | Duo-booth",
+  },
   description:
-    "Take a four-shot photo strip with someone far away. No signup, no downloads.",
+    "Create a shared online photo booth with someone anywhere. Talk live, choose your poses and photo layout, add film effects and stickers, then download a keepsake.",
+  keywords: [
+    "online photo booth",
+    "virtual photo booth for couples",
+    "photo booth with friends online",
+    "long distance couple photo booth",
+    "video call photo booth",
+    "photo strips and frames",
+    "online photo booth stickers and effects",
+  ],
+  openGraph: {
+    type: "website",
+    siteName: "Duo-booth",
+    title: "Duo-booth | Online Photo Booth for Couples, Friends & Long Distance",
+    description:
+      "Talk, pose and make photo booth keepsakes together from anywhere. No signup or app install required.",
+    images: [
+      {
+        url: "/images/look/vintage-couple-strip.jpg",
+        alt: "A couple sharing a series of playful photo booth portraits",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Duo-booth | Online Photo Booth for Couples, Friends & Long Distance",
+    description:
+      "Talk, pose and make photo booth keepsakes together from anywhere.",
+    images: ["/images/look/vintage-couple-strip.jpg"],
+  },
+  robots: { index: true, follow: true },
+  verification: {
+    // Replace with the verification code from Google Search Console.
+    google: process.env.GOOGLE_SITE_VERIFICATION || "ADD_GOOGLE_VERIFICATION_CODE_HERE",
+  },
 };
 
 export const viewport: Viewport = {

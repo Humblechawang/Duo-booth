@@ -5,7 +5,7 @@ export type CtlMsg =
   | { t: "ping"; n: number; t0: number }
   | { t: "pong"; n: number; t0: number; t1: number; t2: number }
   | { t: "settings"; rev: number; s: BoothSettings }
-  | { t: "shoot"; id: string; startAt: number; timer: number; from: 0 | 1 }
+  | { t: "shoot"; id: string; startAt: number; timer: number; count: number; from: 0 | 1 }
   | { t: "cancel"; id: string }
   | { t: "heart"; on: boolean }
   | { t: "bye" };

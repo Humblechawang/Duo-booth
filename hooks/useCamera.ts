@@ -59,22 +59,71 @@ async function openStream(): Promise<MediaStream> {
  */
 export function useCamera({
   autoStart = "always",
-}: { autoStart?: CameraAutoStart } = {}) {
+  withAudio = false,
+}: { autoStart?: CameraAutoStart; withAudio?: boolean } = {}) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<CameraStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [audioTrack, setAudioTrack] = useState<MediaStreamTrack | null>(null);
+  const [audioStatus, setAudioStatus] = useState<"idle" | "requesting" | "ready" | "error">(withAudio ? "requesting" : "idle");
 
   const streamRef = useRef<MediaStream | null>(null);
+  const audioStreamRef = useRef<MediaStream | null>(null);
+  const audioRequesting = useRef(false);
+  const audioToken = useRef(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const token = useRef(0);
 
   const stop = useCallback(() => {
     token.current++;
     streamRef.current?.getTracks().forEach((t) => t.stop());
+    audioStreamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
+    audioStreamRef.current = null;
+    audioToken.current++;
+    audioRequesting.current = false;
+    setAudioTrack(null);
+    setAudioStatus("idle");
     if (videoRef.current) videoRef.current.srcObject = null;
     setStatus("idle");
   }, []);
+
+  const startAudio = useCallback(async () => {
+    if (audioRequesting.current || audioTrack?.readyState === "live") return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setAudioStatus("error");
+      return;
+    }
+    audioRequesting.current = true;
+    const requestToken = ++audioToken.current;
+    setAudioStatus("requesting");
+    try {
+      const audioStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          sampleRate: { ideal: 48000 },
+          channelCount: { ideal: 1 },
+          echoCancellation: { ideal: true },
+          noiseSuppression: { ideal: true },
+          autoGainControl: { ideal: true },
+        },
+        video: false,
+      });
+      if (requestToken !== audioToken.current) {
+        audioStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      const track = audioStream.getAudioTracks()[0];
+      if (!track) throw new Error("No microphone track was created");
+      audioStreamRef.current?.getTracks().forEach((oldTrack) => oldTrack.stop());
+      audioStreamRef.current = audioStream;
+      setAudioTrack(track);
+      setAudioStatus("ready");
+    } catch {
+      if (requestToken === audioToken.current) setAudioStatus("error");
+    } finally {
+      if (requestToken === audioToken.current) audioRequesting.current = false;
+    }
+  }, [audioTrack]);
 
   const start = useCallback(async () => {
     const mine = ++token.current;
@@ -122,6 +171,7 @@ export function useCamera({
 
       setVideo(el);
       setStatus("ready");
+      if (withAudio) void startAudio();
     } catch (e) {
       if (mine !== token.current) return;
       const name = (e as { name?: string }).name;
@@ -138,8 +188,9 @@ export function useCamera({
         setStatus("error");
         setError("The camera couldn't start.");
       }
+      if (withAudio) setAudioStatus("error");
     }
-  }, []);
+  }, [startAudio, withAudio]);
 
   useEffect(() => {
     let cancelled = false;
@@ -168,5 +219,5 @@ export function useCamera({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { video, status, error, start, stop };
+  return { video, status, error, start, stop, audioTrack, audioStatus, startAudio };
 }
