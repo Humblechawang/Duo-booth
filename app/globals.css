@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --surface: 250 249 246; /* alabaster #FAF9F6 */
+  --ink: 17 17 19; /* charcoal  #111113 */
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: 17 17 19;
+    --ink: 250 249 246;
+  }
+}
+
+html,
+body {
+  height: 100%;
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  overscroll-behavior: none;
+  font-feature-settings: "cv11", "ss03";
+}
+
+@layer components {
+  /* Frosted-glass surface used by the dock, chips and cards. */
+  .glass {
+    @apply border border-white/[0.14] bg-white/[0.09] shadow-glass backdrop-blur-2xl backdrop-saturate-150;
+  }
+  .glass-chip {
+    @apply glass rounded-full text-white/90 transition-colors hover:bg-white/[0.16];
+  }
+  .focus-ring {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black/40;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
