@@ -2,7 +2,7 @@ export type TextFont = "script" | "serif" | "sans" | "mono";
 
 export interface Sticker {
   uid: string;
-  kind: "art" | "emoji" | "text";
+  kind: "art" | "emoji" | "text" | "drawing";
   /** art id, emoji character, or the text itself */
   ref: string;
   /** center, in layout units */
@@ -14,6 +14,8 @@ export interface Sticker {
   flip?: boolean;
   color?: string;
   font?: TextFont;
+  aspect?: number;
+  points?: Array<{ x: number; y: number }>;
 }
 
 export interface StickerDef {
@@ -204,9 +206,21 @@ export function stickerSize(st: Sticker, fonts: FontSet): { w: number; h: number
     return { w: st.w, h: st.w / (def?.aspect ?? 1) };
   }
   if (st.kind === "emoji") return { w: st.w * 1.15, h: st.w * 1.15 };
+  if (st.kind === "drawing") return { w: st.w, h: st.w / (st.aspect ?? 1) };
   measureCtx ??= document.createElement("canvas").getContext("2d")!;
   measureCtx.font = textStyle(st, fonts);
-  return { w: measureCtx.measureText(st.ref).width + st.w * 0.3, h: st.w * 1.25 };
+  const maxLineWidth = st.w * 7;
+  const lines: string[] = [];
+  for (const paragraph of st.ref.split("\n")) {
+    let line = "";
+    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && measureCtx.measureText(next).width > maxLineWidth) { lines.push(line); line = word; }
+      else line = next;
+    }
+    lines.push(line);
+  }
+  return { w: Math.min(maxLineWidth, Math.max(...lines.map((line) => measureCtx!.measureText(line).width), 1)) + st.w * 0.3, h: Math.max(1, lines.length) * st.w * 1.25 };
 }
 
 export function drawSticker(ctx: CanvasRenderingContext2D, st: Sticker, fonts: FontSet) {
@@ -229,6 +243,20 @@ export function drawSticker(ctx: CanvasRenderingContext2D, st: Sticker, fonts: F
     ctx.shadowBlur = st.w * 0.08;
     ctx.shadowOffsetY = st.w * 0.04;
     ctx.fillText(st.ref, 0, st.w * 0.04);
+  } else if (st.kind === "drawing") {
+    const points = st.points ?? [];
+    if (points.length > 1) {
+      ctx.beginPath();
+      ctx.moveTo(points[0].x * w, points[0].y * h);
+      for (const point of points.slice(1)) ctx.lineTo(point.x * w, point.y * h);
+      ctx.strokeStyle = st.color ?? "#ffffff";
+      ctx.lineWidth = Math.max(8, Math.min(w, h) * 0.07);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.shadowColor = "rgba(0,0,0,.28)";
+      ctx.shadowBlur = ctx.lineWidth * 0.35;
+      ctx.stroke();
+    }
   } else {
     ctx.font = textStyle(st, fonts);
     ctx.textAlign = "center";
@@ -238,7 +266,28 @@ export function drawSticker(ctx: CanvasRenderingContext2D, st: Sticker, fonts: F
     ctx.shadowBlur = st.w * 0.1;
     ctx.shadowOffsetY = st.w * 0.04;
     ctx.fillStyle = st.color ?? "#ffffff";
-    ctx.fillText(st.ref, 0, 0);
+    const maxLineWidth = st.w * 7;
+    const lines: string[] = [];
+    for (const paragraph of st.ref.split("\n")) {
+      let line = "";
+      for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+        const next = line ? `${line} ${word}` : word;
+        if (line && ctx.measureText(next).width > maxLineWidth) { lines.push(line); line = word; }
+        else line = next;
+      }
+      lines.push(line);
+    }
+    const lineHeight = st.w * 1.25;
+    const rgb = /^#([\da-f]{6})$/i.exec(st.color ?? "#ffffff")?.[1] ?? "ffffff";
+    const luminance = (Number.parseInt(rgb.slice(0, 2), 16) * 299 + Number.parseInt(rgb.slice(2, 4), 16) * 587 + Number.parseInt(rgb.slice(4, 6), 16) * 114) / 1000;
+    ctx.strokeStyle = luminance > 140 ? "rgba(0,0,0,.78)" : "rgba(255,255,255,.82)";
+    ctx.lineWidth = Math.max(4, st.w * 0.055);
+    ctx.lineJoin = "round";
+    lines.forEach((line, i) => {
+      const y = (i - (lines.length - 1) / 2) * lineHeight;
+      ctx.strokeText(line, 0, y, maxLineWidth);
+      ctx.fillText(line, 0, y, maxLineWidth);
+    });
   }
   ctx.restore();
 }

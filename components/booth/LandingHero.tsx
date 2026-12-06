@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Aperture, ArrowDown, ArrowRight, Camera, Heart, Link2, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowRight, Camera, Heart, Link2, Sparkles } from "lucide-react";
 import { useCamera } from "@/hooks/useCamera";
 import { GRADE_LIST } from "@/lib/canvas/grades";
 import { SOLO_ROOM } from "@/lib/booth/config";
@@ -79,13 +79,27 @@ export function LandingHero() {
   }, [status]);
 
   const gradeLabel = GRADE_LIST.find((g) => g.id === grade)?.label;
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://duo-booth.vercel.app";
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: "Duo-booth",
+    url: siteUrl,
+    description: "A free online photo booth for couples and friends in different places, with live audio, photo layouts, frames, filters, stickers and downloads.",
+    applicationCategory: "PhotographyApplication",
+    operatingSystem: "Any",
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    featureList: ["Live audio chat", "Solo and two-person photo booth", "Photo strips, grids and scrapbook layouts", "Frames, filters, stickers, text and drawing", "PNG photo downloads"],
+  };
 
   return (
     <main className="overflow-hidden bg-[#f6f2e9] text-[#1e211b]">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
       <header className="relative z-20 mx-auto flex max-w-[1440px] items-center justify-between px-5 py-5 sm:px-9 lg:px-14">
         <a href="#top" className="flex items-center gap-2.5" aria-label="Duo Booth home">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-[#ed563b] text-white"><Aperture className="h-5 w-5" /></span>
-          <span className="text-[15px] font-bold tracking-[-0.04em]">DUO BOOTH<span className="text-[#ed563b]">.</span></span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/duo-booth-mark.svg" alt="" aria-hidden="true" className="h-10 w-[60px] object-contain" />
+          <span className="flex flex-col leading-none"><span className="font-serif text-[18px] font-bold tracking-[0.04em]">DUO</span><span className="mt-1 text-[9px] font-bold tracking-[0.28em]">BOOTH</span></span>
         </a>
         <nav className="hidden items-center gap-8 text-[13px] font-medium text-[#5c6058] md:flex" aria-label="Main navigation">
           <a className="transition-colors hover:text-[#ed563b]" href="#how-it-works">How it works</a>
@@ -204,7 +218,7 @@ export function LandingHero() {
       </section>
 
       <footer className="bg-[#1e211b] px-5 py-14 text-[#f6f2e9] sm:px-9 lg:px-14">
-        <div className="mx-auto flex max-w-[1312px] flex-col justify-between gap-7 sm:flex-row sm:items-end"><div><a href="#top" className="flex items-center gap-2.5"><span className="grid h-9 w-9 place-items-center rounded-full bg-[#ed563b]"><Aperture className="h-5 w-5" /></span><span className="text-[14px] font-bold tracking-[-0.04em]">DUO BOOTH.</span></a><p className="mt-4 max-w-[360px] text-[13px] leading-5 text-white/55">A small photo booth for big feelings, long distance, and people who should be in the same picture.</p></div><button onClick={() => router.push(`/booth/${generateRoomId()}`)} className="group flex items-center justify-center gap-3 self-start rounded-full bg-[#f6f2e9] px-6 py-3.5 text-[14px] font-semibold text-[#1e211b] transition hover:bg-[#ed563b] hover:text-white sm:self-auto">Bring your people in <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></button></div>
+        <div className="mx-auto flex max-w-[1312px] flex-col justify-between gap-7 sm:flex-row sm:items-end"><div><a href="#top" className="flex items-center gap-2.5" aria-label="Duo Booth home"><img src="/duo-booth-mark.svg" alt="" aria-hidden="true" className="h-10 w-[60px] object-contain" /><span className="flex flex-col leading-none"><span className="font-serif text-[17px] font-bold tracking-[0.04em]">DUO</span><span className="mt-1 text-[8px] font-bold tracking-[0.28em]">BOOTH</span></span></a><p className="mt-4 max-w-[360px] text-[13px] leading-5 text-white/55">A small photo booth for big feelings, long distance, and people who should be in the same picture.</p></div><button onClick={() => router.push(`/booth/${generateRoomId()}`)} className="group flex items-center justify-center gap-3 self-start rounded-full bg-[#f6f2e9] px-6 py-3.5 text-[14px] font-semibold text-[#1e211b] transition hover:bg-[#ed563b] hover:text-white sm:self-auto">Bring your people in <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></button></div>
         <div className="mx-auto mt-12 flex max-w-[1312px] flex-col justify-between gap-2 border-t border-white/10 pt-5 text-[10px] text-white/40 sm:flex-row"><span>© Duo Booth · Made for good memories</span><span>Photography: supplied photo booth references</span></div>
       </footer>
     </main>

@@ -383,7 +383,7 @@ export function BoothClient({ roomId }: { roomId: string }) {
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-2 px-3 pt-[max(env(safe-area-inset-top),12px)] sm:px-5">
         <Link href="/" className="glass-chip focus-ring pointer-events-auto flex items-center gap-1 py-2 pl-2.5 pr-3.5 text-sm font-medium">
           <ChevronLeft className="h-4 w-4" aria-hidden />
-          <span className="hidden sm:inline">Duo Booth</span>
+          <img src="/duo-booth-mark.svg" alt="Duo Booth" className="h-7 w-9 object-contain" />
         </Link>
 
         <div className="pointer-events-auto flex items-center gap-2">

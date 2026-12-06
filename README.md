@@ -75,8 +75,8 @@ The editor opens with: 6 frame styles (Classic, Noir, 35mm film, Kraft, Blush,
 Midnight), 1 to 6 captured moments, photo strip, contact grid or scrapbook print,
 side-by-side or top-and-bottom portraits, 15 film filters, effects (light leak,
 glow, grain, dust, vignette, date stamp), drawn stickers and emoji you can add
-without a placement limit, text stickers, a footer note, date and city-to-city
-distance badge. Download creates a full-resolution PNG up to 4096 pixels on its
+without a placement limit, multiline text stickers, freehand drawing, a footer
+note, date and city-to-city distance badge. Download creates a full-resolution PNG up to 4096 pixels on its
 longest side; the exact dimensions depend on the number and arrangement of shots.
 Photos are stored ungraded, so filters and frames stay editable. Web Share is
 available on supported phones.

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
-  Download, Frame as FrameIcon, Loader2, Palette, RotateCcw, Share2, Smile, Sparkles, Trash2, Type, X,
+  Download, Frame as FrameIcon, Loader2, Palette, Pencil, RotateCcw, Share2, Smile, Sparkles, Trash2, Type, X,
 } from "lucide-react";
 import type { GradeId, PhotoLayout, Shot } from "@/lib/booth/types";
 import { NO_EFFECTS, type EffectsState } from "@/lib/canvas/effects";
@@ -27,7 +27,7 @@ interface EditorProps {
   onRetake: () => void;
 }
 
-type Tab = "frame" | "filter" | "effects" | "stickers" | "text";
+type Tab = "frame" | "filter" | "effects" | "stickers" | "text" | "draw";
 
 const SCALE = 0.4;
 const TABS: Array<{ id: Tab; label: string; icon: typeof Palette }> = [
@@ -36,6 +36,7 @@ const TABS: Array<{ id: Tab; label: string; icon: typeof Palette }> = [
   { id: "effects", label: "Effects", icon: Sparkles },
   { id: "stickers", label: "Stickers", icon: Smile },
   { id: "text", label: "Text", icon: Type },
+  { id: "draw", label: "Draw", icon: Pencil },
 ];
 
 const inputCls =
@@ -144,6 +145,10 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
   const [textValue, setTextValue] = useState("");
   const [textFont, setTextFont] = useState<TextFont>("script");
   const [textColor, setTextColor] = useState("#ffffff");
+  const [drawColor, setDrawColor] = useState("#ffffff");
+  const [drawMode, setDrawMode] = useState(false);
+  const [draftPoints, setDraftPoints] = useState<Array<{ x: number; y: number }>>([]);
+  const drawing = useRef(false);
   const [busy, setBusy] = useState<"download" | "share" | null>(null);
   const [baseVersion, setBaseVersion] = useState(0);
   const [canShare, setCanShare] = useState(false);
@@ -164,6 +169,22 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
   );
   const layout = useMemo(() => layoutOf(format, shots.length, photoLayout), [format, shots.length, photoLayout]);
   const ratio = layout.width / layout.height;
+  const draftTextSticker = useMemo<Sticker | null>(() => {
+    const text = textValue.trim();
+    if (!text) return null;
+    const firstPhoto = layout.rects[0];
+    return {
+      uid: "draft-text-preview",
+      kind: "text",
+      ref: text,
+      x: firstPhoto.x + firstPhoto.w / 2,
+      y: firstPhoto.y + firstPhoto.h * 0.68,
+      w: 120,
+      rot: 0,
+      font: textFont,
+      color: textColor,
+    };
+  }, [textValue, layout, textFont, textColor]);
 
   useEffect(() => {
     setCanShare(typeof navigator !== "undefined" && "share" in navigator);
@@ -200,6 +221,17 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
     ctx.save();
     ctx.scale(SCALE, SCALE);
     for (const s of stickers) drawSticker(ctx, s, fonts);
+    if (draftTextSticker) drawSticker(ctx, draftTextSticker, fonts);
+    if (draftPoints.length > 1) {
+      ctx.beginPath();
+      ctx.moveTo(draftPoints[0].x, draftPoints[0].y);
+      for (const point of draftPoints.slice(1)) ctx.lineTo(point.x, point.y);
+      ctx.strokeStyle = drawColor;
+      ctx.lineWidth = 22;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.stroke();
+    }
     const sel = stickers.find((s) => s.uid === selected);
     if (sel) {
       const c = corners(sel, fonts);
@@ -234,7 +266,7 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
       ctx.stroke();
     }
     ctx.restore();
-  }, [baseVersion, stickers, selected, fonts, ready]);
+  }, [baseVersion, stickers, draftTextSticker, selected, fonts, ready, draftPoints, drawColor]);
 
   const addSticker = useCallback(
     (partial: Omit<Sticker, "uid" | "x" | "y" | "rot">) => {
@@ -276,6 +308,13 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
     canvasRef.current!.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const p = toLayout(e);
+    if (drawMode) {
+      e.preventDefault();
+      drawing.current = true;
+      setSelected(null);
+      setDraftPoints([{ x: p.x, y: p.y }]);
+      return;
+    }
     const sel = stickers.find((s) => s.uid === selected);
 
     if (pointers.current.size === 2 && sel) {
@@ -312,6 +351,11 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
 
   const onPointerMove = (e: React.PointerEvent) => {
     if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (drawing.current) {
+      const p = toLayout(e);
+      setDraftPoints((points) => [...points, { x: p.x, y: p.y }]);
+      return;
+    }
     const d = drag.current;
     if (!d) return;
     const p = toLayout(e);
@@ -333,6 +377,30 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
 
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
+    if (drawing.current) {
+      drawing.current = false;
+      const points = draftPoints;
+      setDraftPoints([]);
+      if (points.length > 1) {
+        const minX = Math.min(...points.map((point) => point.x));
+        const maxX = Math.max(...points.map((point) => point.x));
+        const minY = Math.min(...points.map((point) => point.y));
+        const maxY = Math.max(...points.map((point) => point.y));
+        const boxW = Math.max(40, maxX - minX, (maxY - minY) * 1.2);
+        const boxH = Math.max(40, maxY - minY, (maxX - minX) / 4);
+        const centerX = (minX + maxX) / 2;
+        const centerY = (minY + maxY) / 2;
+        const uid = crypto.randomUUID().slice(0, 8);
+        const stroke: Sticker = {
+          uid, kind: "drawing", ref: "", x: centerX, y: centerY, w: boxW,
+          aspect: boxW / boxH, rot: 0, color: drawColor,
+          points: points.map((point) => ({ x: (point.x - centerX) / boxW, y: (point.y - centerY) / boxH })),
+        };
+        setStickers((current) => [...current, stroke]);
+        setSelected(uid);
+      }
+      return;
+    }
     if (pointers.current.size < 2 || drag.current?.mode !== "pinch") drag.current = null;
   };
 
@@ -344,7 +412,8 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
   const renderFull = () => {
     const maxDimension = Math.max(layout.width, layout.height);
     const exportScale = Math.min(1, 4096 / maxDimension);
-    return composeStrip({ shots, format, photoLayout, frame, grade, strength, effects: fx, stamp, stickers, scale: exportScale }).then((c) => canvasToBlob(c));
+    const exportStickers = draftTextSticker ? [...stickers, draftTextSticker] : stickers;
+    return composeStrip({ shots, format, photoLayout, frame, grade, strength, effects: fx, stamp, stickers: exportStickers, scale: exportScale }).then((c) => canvasToBlob(c));
   };
 
   const download = async () => {
@@ -407,7 +476,7 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
             {ready && (
               <motion.canvas
                 ref={canvasRef}
-                className="absolute inset-0 h-full w-full touch-none select-none rounded-[3px] shadow-[0_30px_70px_-20px_rgba(0,0,0,0.9)]"
+                className={cn("absolute inset-0 h-full w-full touch-none select-none rounded-[3px] shadow-[0_30px_70px_-20px_rgba(0,0,0,0.9)]", drawMode && "cursor-crosshair")}
                 initial={{ y: "-101%" }} animate={{ y: 0 }}
                 transition={{ duration: 2.4, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
                 onPointerDown={onPointerDown} onPointerMove={onPointerMove}
@@ -429,7 +498,7 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
           <div role="tablist" aria-label="Editor sections" className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1">
             {TABS.map(({ id, label, icon: Icon }) => (
               <button
-                key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+                key={id} role="tab" aria-selected={tab === id} onClick={() => { setTab(id); if (id !== "draw") setDrawMode(false); }}
                 className={cn(
                   "focus-ring relative flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors",
                   tab === id ? "text-charcoal" : "text-white/70 hover:text-white",
@@ -531,7 +600,7 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
                   ))}
                 </div>
                 <p className="text-xs leading-relaxed text-white/45">
-                  Add as many stickers as you like. Add as many stickers as you like. Drag to move. Pull the corner handle to resize and rotate, or pinch with two fingers.
+                  Add as many stickers as you like. Drag to move. Pull the corner handle to resize and rotate, or pinch with two fingers.
                 </p>
                 {selectedSticker && (
                   <div className="flex gap-2">
@@ -571,7 +640,8 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
 
                 <section className="flex flex-col gap-3">
                   <h3 className="text-xs font-medium text-white/55">Text on the photos</h3>
-                  <input value={textValue} maxLength={32} onChange={(e) => setTextValue(e.target.value)} placeholder="Miss you" aria-label="Sticker text" className={inputCls} />
+                  <textarea value={textValue} maxLength={240} rows={3} onChange={(e) => setTextValue(e.target.value)} placeholder="Write a note, inside joke, or message..." aria-label="Photo text" className={cn(inputCls, "resize-y leading-relaxed")} />
+                  <p className="text-[11px] text-white/40">Up to 240 characters. The preview updates as you type; line breaks are kept on the print.</p>
                   <div className="flex flex-wrap items-center gap-2">
                     {(["script", "serif", "sans", "mono"] as const).map((f) => (
                       <button
@@ -588,14 +658,36 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
                         style={{ background: c }}
                       />
                     ))}
+                    <label className="flex items-center gap-2 text-[11px] text-white/55">Custom <input type="color" value={textColor} onChange={(e) => setTextColor(e.target.value)} aria-label="Custom text color" className="h-7 w-8 cursor-pointer rounded-md border border-white/10 bg-transparent p-0.5" /></label>
                   </div>
                   <button
                     disabled={!textValue.trim()}
-                    onClick={() => { addSticker({ kind: "text", ref: textValue.trim(), w: 120, font: textFont, color: textColor }); setTextValue(""); }}
+                    onClick={() => {
+                      if (!draftTextSticker) return;
+                      const uid = crypto.randomUUID().slice(0, 8);
+                      setStickers((current) => [...current, { ...draftTextSticker, uid }]);
+                      setSelected(uid);
+                      setTextValue("");
+                    }}
                     className="focus-ring rounded-full bg-white px-4 py-2.5 text-[13px] font-semibold text-charcoal disabled:opacity-40"
                   >
                     Add to photos
                   </button>
+                </section>
+              </div>
+            )}
+
+            {tab === "draw" && (
+              <div className="flex flex-col gap-5">
+                <section className="flex flex-col gap-3">
+                  <h3 className="text-xs font-medium text-white/55">Draw on your print</h3>
+                  <p className="text-[12px] leading-relaxed text-white/55">Sketch a heart, add an underline, or leave a handwritten note. Your strokes become part of the downloaded image.</p>
+                  <div className="flex items-center gap-3">
+                    <label className="flex items-center gap-2 text-xs text-white/70">Ink <input type="color" value={drawColor} onChange={(e) => setDrawColor(e.target.value)} className="h-9 w-12 cursor-pointer rounded-lg border border-white/10 bg-transparent p-1" /></label>
+                    <button onClick={() => { setDrawMode((mode) => !mode); setSelected(null); }} aria-pressed={drawMode} className={cn("focus-ring rounded-full px-4 py-2.5 text-[13px] font-semibold transition", drawMode ? "bg-[#f39b78] text-charcoal" : "bg-white text-charcoal")}>{drawMode ? "Done drawing" : "Start drawing"}</button>
+                    {stickers.some((sticker) => sticker.kind === "drawing") && <button onClick={() => setStickers((current) => current.filter((sticker) => sticker.kind !== "drawing"))} className="glass-chip focus-ring rounded-full px-4 py-2.5 text-[13px]">Clear drawings</button>}
+                  </div>
+                  {drawMode && <p role="status" className="rounded-xl bg-white/10 px-3 py-2 text-xs text-white/70">Draw directly on the photo preview. Turn drawing off to move and resize your marks.</p>}
                 </section>
               </div>
             )}
