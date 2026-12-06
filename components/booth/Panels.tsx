@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { Loader2 } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { BACKDROPS, type BackdropDef } from "@/lib/canvas/backdrops";
 import { FRAMES } from "@/lib/canvas/frames";
 import { GRADE_LIST } from "@/lib/canvas/grades";
@@ -67,16 +68,20 @@ function Tile({
     <button
       onClick={onClick}
       aria-pressed={selected}
-      className="focus-ring group flex w-[68px] shrink-0 flex-col items-center gap-1.5"
+      className="focus-ring group flex w-[78px] shrink-0 flex-col items-center gap-2"
     >
       <span
         className={cn(
-          "h-[60px] w-[60px] rounded-2xl ring-2 ring-offset-2 ring-offset-transparent transition-all",
-          selected ? "ring-white" : "ring-white/15 group-hover:ring-white/40",
+          "relative h-[68px] w-full overflow-hidden rounded-[18px] border border-white/15 shadow-[0_5px_14px_rgba(0,0,0,.18)] transition-all group-hover:-translate-y-0.5",
+          selected ? "ring-2 ring-white ring-offset-2 ring-offset-[#111113]" : "group-hover:border-white/40",
         )}
         style={{ background: swatch }}
-      />
-      <span className={cn("w-full truncate text-center text-[11px]", selected ? "text-white" : "text-white/60")}>
+      >
+        <span aria-hidden className="absolute inset-0 bg-gradient-to-br from-white/25 via-transparent to-black/25" />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/30 to-transparent" />
+        {selected && <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-white text-charcoal shadow"><Check className="h-3 w-3" aria-hidden /></span>}
+      </span>
+      <span className={cn("w-full truncate text-center text-[11px] font-medium", selected ? "text-white" : "text-white/65")}>
         {label}
       </span>
     </button>
@@ -97,6 +102,7 @@ export function BackdropPanel({
   segStatus: SegStatus;
   onChange: (p: Partial<BoothSettings>) => void;
 }) {
+  const [collection, setCollection] = useState<"room" | "colors" | "scenes">("room");
   const room = BACKDROPS.filter((b) => b.kind === "camera" || b.kind === "blur");
   const colors = BACKDROPS.filter((b) => b.kind === "color");
   const scenes = BACKDROPS.filter((b) => b.kind === "scene");
@@ -123,15 +129,14 @@ export function BackdropPanel({
         </Section>
       )}
 
-      <Section title="Your space">
-        <div className={row}>{tiles(room, settings.backdrop, pick)}</div>
-      </Section>
-      <Section title="Plain colors">
-        <div className={row}>{tiles(colors, settings.backdrop, pick)}</div>
-      </Section>
-      <Section title="Scenes">
-        <div className={row}>{tiles(scenes, settings.backdrop, pick)}</div>
-      </Section>
+      <div role="tablist" aria-label="Backdrop collections" className="grid grid-cols-3 rounded-2xl border border-white/10 bg-black/20 p-1">
+        {([ ["room", "My space"], ["colors", "Colors"], ["scenes", "Scenes"] ] as const).map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={collection === id} onClick={() => setCollection(id)} className={cn("focus-ring min-h-11 rounded-xl px-2 text-[12px] font-medium transition-colors", collection === id ? "bg-white text-charcoal shadow-sm" : "text-white/60 hover:text-white")}>{label}</button>
+        ))}
+      </div>
+      {collection === "room" && <Section title="Camera and room"><div className={row}>{tiles(room, settings.backdrop, pick)}</div></Section>}
+      {collection === "colors" && <Section title="Studio colors"><div className={row}>{tiles(colors, settings.backdrop, pick)}</div></Section>}
+      {collection === "scenes" && <Section title="Photo booth scenes"><div className={row}>{tiles(scenes, settings.backdrop, pick)}</div></Section>}
 
       {segStatus === "loading" && (
         <p className="flex items-center gap-2 text-xs text-white/55">

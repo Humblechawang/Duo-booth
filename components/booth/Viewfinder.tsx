@@ -73,17 +73,21 @@ export function Viewfinder({
     ro.observe(wrap);
 
     let raf = 0;
+    let lastRender = 0;
     const loop = (t: number) => {
-      const s = live.current;
-      if (ready(s.left)) {
-        renderer.render(s.left, {
-          layout: s.layout,
-          grade: s.grade,
-          strength: s.strength,
-          flipLeft: false,
-          right: ready(s.right) ? s.right : null,
-          time: t / 1000,
-        });
+      if (t - lastRender >= 1000 / 30) {
+        lastRender = t;
+        const s = live.current;
+        if (ready(s.left)) {
+          renderer.render(s.left, {
+            layout: s.layout,
+            grade: s.grade,
+            strength: s.strength,
+            flipLeft: false,
+            right: ready(s.right) ? s.right : null,
+            time: t / 1000,
+          });
+        }
       }
       raf = requestAnimationFrame(loop);
     };

@@ -53,7 +53,7 @@ export function Dock(p: DockProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 420, damping: 36 }}
-            className="glass pointer-events-auto max-h-[44dvh] w-full max-w-[880px] overflow-y-auto rounded-[26px] p-4 text-white"
+            className="glass pointer-events-auto max-h-[min(48dvh,480px)] w-full max-w-[1000px] overflow-y-auto rounded-[24px] p-3 text-white sm:p-4"
           >
             {p.panel === "backdrop" && (
               <BackdropPanel settings={p.settings} duo={p.duo} segStatus={p.segStatus} onChange={p.onSettings} />
@@ -73,7 +73,7 @@ export function Dock(p: DockProps) {
 
       <div
         className={cn(
-          "glass pointer-events-auto flex w-full max-w-[880px] items-center justify-between gap-2 rounded-[30px] p-2",
+          "glass pointer-events-auto flex w-full max-w-[1000px] items-center justify-between gap-1.5 rounded-[26px] p-1.5 sm:gap-2 sm:rounded-[30px] sm:p-2",
           locked && "[&_[data-lock]]:pointer-events-none [&_[data-lock]]:opacity-40",
         )}
       >
@@ -87,7 +87,7 @@ export function Dock(p: DockProps) {
                 aria-selected={open}
                 onClick={() => p.onPanel(open ? null : id)}
                 className={cn(
-                  "focus-ring relative flex items-center gap-2 rounded-full px-3.5 py-2.5 text-[13px] font-medium transition-colors",
+                  "focus-ring relative flex min-h-11 items-center gap-2 rounded-full px-3 py-2.5 text-[13px] font-medium transition-colors sm:px-3.5",
                   open ? "text-charcoal" : "text-white/75 hover:text-white",
                 )}
               >
@@ -129,10 +129,10 @@ export function Dock(p: DockProps) {
             onClick={p.onShutter}
             aria-label={p.active ? "Stop" : "Take photos"}
             title={p.active ? "Stop (Esc)" : p.shutterHint}
-            className="focus-ring relative grid h-[68px] w-[68px] shrink-0 place-items-center rounded-full border-[3px] border-white/90 disabled:opacity-40"
+            className="focus-ring relative grid h-[64px] w-[64px] shrink-0 place-items-center rounded-full border-[3px] border-white/90 disabled:opacity-40 sm:h-[68px] sm:w-[68px]"
           >
             <motion.span
-              className="block h-[52px] w-[52px] bg-shutter"
+              className="block h-[48px] w-[48px] bg-shutter sm:h-[52px] sm:w-[52px]"
               animate={{ borderRadius: p.active ? 12 : 26, scale: p.active ? 0.58 : 1 }}
               transition={{ type: "spring", stiffness: 380, damping: 28 }}
             />

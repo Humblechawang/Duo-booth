@@ -44,6 +44,14 @@ body {
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
+}
+
+@media (max-width: 640px) {
+  .glass {
+    -webkit-backdrop-filter: blur(10px) saturate(125%);
+    backdrop-filter: blur(10px) saturate(125%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

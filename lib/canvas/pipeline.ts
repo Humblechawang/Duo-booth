@@ -30,6 +30,8 @@ export class LocalPipeline {
   private video: HTMLVideoElement | null = null;
   private raf = 0;
   private frame = 0;
+  private lastVideoTime = -1;
+  private renderConfigChanged = true;
   private cfg: PipelineConfig = {
     duo: false, slot: 0, layout: "split", backdrop: "camera", mirror: true,
   };
@@ -65,6 +67,7 @@ export class LocalPipeline {
   }
 
   update(cfg: Partial<PipelineConfig>) {
+    this.renderConfigChanged = true;
     const wasDuo = this.cfg.duo;
     this.cfg = { ...this.cfg, ...cfg };
     if (wasDuo !== this.cfg.duo && this.live) {
@@ -113,6 +116,9 @@ export class LocalPipeline {
     const video = this.video;
     const live = this.live;
     if (!video || !live || video.readyState < 2) return;
+    if (video.currentTime === this.lastVideoTime && !this.renderConfigChanged) return;
+    this.lastVideoTime = video.currentTime;
+    this.renderConfigChanged = false;
     this.frame++;
 
     if (this.needsMask() && this.segmenter) {
@@ -162,5 +168,7 @@ export class LocalPipeline {
     this.live = this.still = null;
     this.segmenter = null;
     this.segLoad = null;
+    this.lastVideoTime = -1;
+    this.renderConfigChanged = true;
   }
 }

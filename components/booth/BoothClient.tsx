@@ -393,7 +393,7 @@ export function BoothClient({ roomId }: { roomId: string }) {
             <>
               <div className="glass-chip px-3.5 py-2 font-mono text-xs tracking-wide">{isSolo ? "Solo" : roomId}</div>
               {isSolo && (
-                <div className="glass-chip flex items-center gap-1 p-1" aria-label="Solo capture mode">
+                <div className="glass-chip hidden items-center gap-1 p-1 sm:flex" aria-label="Solo capture mode">
                   {([["single", "Single"], ["mirror", "Twin"], ["sequential", "Two takes"]] as const).map(([mode, label]) => (
                     <button key={mode} onClick={() => setSoloMode(mode)} disabled={seq.active} aria-pressed={soloMode === mode} className={`focus-ring rounded-full px-2.5 py-1.5 text-[10px] font-medium transition ${soloMode === mode ? "bg-white text-charcoal" : "text-white/70 hover:text-white"}`}>
                       {label}
@@ -438,7 +438,7 @@ export function BoothClient({ roomId }: { roomId: string }) {
         </div>
       </header>
 
-      <div className="absolute inset-0 grid place-items-center pb-[148px] pt-14 md:pb-[112px]" onClick={() => panel && setPanel(null)}>
+      <div className="absolute inset-0 grid place-items-center pb-[124px] pt-12 md:pb-[108px] md:pt-14" onClick={() => panel && setPanel(null)}>
         <Viewfinder
           left={left}
           right={right}
@@ -446,14 +446,19 @@ export function BoothClient({ roomId }: { roomId: string }) {
           strength={settings.strength}
           layout={viewfinderLayout}
           className="rounded-[28px] shadow-viewfinder"
-          style={{ width: `min(calc(100vw - 24px), calc(min(80dvh, 100dvh - 210px) * ${viewfinderAspect}))`, aspectRatio: `${viewfinderAspect}` }}
+          style={{ width: `min(calc(100vw - 12px), calc(min(90dvh, 100dvh - 174px) * ${viewfinderAspect}))`, aspectRatio: `${viewfinderAspect}` }}
         >
           <div aria-hidden className={`pointer-events-none absolute inset-1.5 z-[5] border-[5px] ${settings.frame === "noir" ? "border-[#171719]" : settings.frame === "film" ? "border-[#382719]" : settings.frame === "kraft" ? "border-[#c7a17a]" : settings.frame === "blush" ? "border-[#f3cbd2]" : settings.frame === "midnight" ? "border-[#d6ba77]" : "border-[#f8f6ef]"}`} />
           <ViewfinderOverlay style={vfStyle} grid={grid} busy={seq.active} />
           {sequentialSide && <div role="status" className="absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-full bg-black/55 px-4 py-2 text-xs font-semibold tracking-wide text-white backdrop-blur-md">{sequentialSide}</div>}
           <CameraGate status={status} error={error} onStart={start} />
           {status === "ready" && !isSolo && !duoLive && !seq.active && roomUrl && (
-            <InviteCard roomId={roomId} roomUrl={roomUrl} localOnly={signalKind === "local"} />
+              <InviteCard
+                roomId={roomId}
+                roomUrl={roomUrl}
+                localOnly={signalKind === "local"}
+                connectionError={link === "error"}
+              />
           )}
           {trigger === "gesture" && status === "ready" && !seq.active && (
             <div className="pointer-events-none absolute inset-x-0 bottom-[14%] z-10 flex justify-center">

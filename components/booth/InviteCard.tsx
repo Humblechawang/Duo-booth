@@ -7,8 +7,8 @@ import { SOLO_ROOM } from "@/lib/booth/config";
 
 /** Shown over the partner's half until someone joins. */
 export function InviteCard({
-  roomId, roomUrl, localOnly,
-}: { roomId: string; roomUrl: string; localOnly: boolean }) {
+  roomId, roomUrl, localOnly, connectionError,
+}: { roomId: string; roomUrl: string; localOnly: boolean; connectionError: boolean }) {
   const { copied, copy } = useCopy();
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
   const text = `Join me in the photo booth: ${roomUrl}`;
@@ -65,9 +65,11 @@ export function InviteCard({
           </Link>
         )}
 
-        {localOnly && (
-          <p className="hidden rounded-lg bg-amber-300/10 px-2.5 py-2 text-[11px] leading-snug text-amber-100/90 sm:block">
-            Local test mode: add your Supabase keys to connect across devices. For now, open this link in a second tab.
+        {(localOnly || connectionError) && (
+          <p className="rounded-lg bg-amber-300/10 px-2.5 py-2 text-[11px] leading-snug text-amber-100/90">
+            {localOnly
+              ? "Same-browser test mode: this deployment has no Supabase signaling settings, so a second device cannot join yet. Add the Supabase URL and publishable/anon key in your hosting environment, then redeploy."
+              : "Signaling could not connect to Supabase. Check the deployment URL and publishable/anon key, then reload this booth."}
           </p>
         )}
       </div>
