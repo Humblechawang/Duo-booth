@@ -14,12 +14,14 @@ export type TriggerMode = "manual" | "gesture";
 export type ViewfinderStyle = "clean" | "camcorder" | "film" | "polaroid";
 export type FrameId = "classic" | "noir" | "film" | "kraft" | "blush" | "midnight";
 export type PhotoLayout = "side-by-side" | "stacked";
+export type PrintFormat = "strip" | "grid" | "scrapbook";
 
 /** Settings both people share (either can change them, last write wins). */
 export interface BoothSettings {
   frame: FrameId;
   shotCount: number;
   photoLayout: PhotoLayout;
+  printFormat: PrintFormat;
   layout: LayoutMode;
   backdrop: BackdropId;
   grade: GradeId;

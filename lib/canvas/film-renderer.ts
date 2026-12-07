@@ -341,7 +341,9 @@ export class FilmRenderer {
     }
 
     const stacked = opts.layout === "stacked";
-    const half = Math.floor(stacked ? H : W / 2);
+    // Split the output into two equal regions. Using all of H for the first
+    // stacked region leaves the second participant with zero height.
+    const half = Math.floor(stacked ? H / 2 : W / 2);
     const first = stacked
       ? { x: 0, y: H - half, w: W, h: half }
       : { x: 0, y: 0, w: half, h: H };

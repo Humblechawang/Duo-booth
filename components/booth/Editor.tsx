@@ -21,6 +21,7 @@ interface EditorProps {
   shots: Shot[];
   initialFrame: FrameId;
   initialPhotoLayout: PhotoLayout;
+  initialFormat: Format;
   initialGrade: GradeId;
   initialStrength: number;
   onClose: () => void;
@@ -124,9 +125,9 @@ function inside(s: Sticker, fonts: FontSet, px: number, py: number) {
   return Math.abs(lx) <= w / 2 + 8 && Math.abs(ly) <= h / 2 + 8;
 }
 
-export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, initialStrength, onClose, onRetake }: EditorProps) {
+export function Editor({ shots, initialFrame, initialPhotoLayout, initialFormat, initialGrade, initialStrength, onClose, onRetake }: EditorProps) {
   const [tab, setTab] = useState<Tab>("frame");
-  const [format, setFormat] = useState<Format>("strip");
+  const [format, setFormat] = useState<Format>(initialFormat);
   const [photoLayout, setPhotoLayout] = useState<PhotoLayout>(initialPhotoLayout);
   const [frame, setFrame] = useState<FrameId>(initialFrame);
   const [grade, setGrade] = useState<GradeId>(initialGrade);
@@ -456,7 +457,7 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
   return (
     <motion.div
       role="dialog" aria-modal="true" aria-label="Edit your photos"
-      className="fixed inset-0 z-50 overflow-y-auto bg-[#0b0b0d]"
+      className="fixed inset-0 z-50 h-dvh overflow-hidden bg-[#0b0b0d]"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
     >
       <button
@@ -466,11 +467,11 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
         <X className="h-5 w-5" aria-hidden />
       </button>
 
-      <div className="mx-auto grid min-h-full max-w-6xl md:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="mx-auto grid h-full min-h-0 max-w-6xl grid-rows-[38dvh_minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_400px] md:grid-rows-1">
         {/* Preview, coming out of the booth slot */}
-        <div className="sticky top-0 z-20 flex h-[52dvh] items-center justify-center bg-[#0b0b0d]/90 px-4 pb-2 pt-14 backdrop-blur-xl md:h-dvh md:px-8 md:py-10">
+        <div className="relative z-20 flex min-h-0 items-center justify-center overflow-hidden bg-[#0b0b0d]/90 px-4 pb-2 pt-10 backdrop-blur-xl md:px-8 md:py-10">
           <div
-            className="relative overflow-hidden [--pv-h:44dvh] md:[--pv-h:min(80dvh,900px)]"
+            className="relative overflow-hidden [--pv-h:32dvh] md:[--pv-h:min(80dvh,900px)]"
             style={{ aspectRatio: `${layout.width} / ${layout.height}`, width: `min(100%, calc(var(--pv-h) * ${ratio}))` }}
           >
             {ready && (
@@ -489,18 +490,18 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
         </div>
 
         {/* Controls */}
-        <div className="flex flex-col gap-5 px-4 pb-8 pt-4 text-white md:px-0 md:py-10 md:pr-8">
-          <div className="border-b border-white/10 pb-4 pr-12">
+        <div className="flex min-h-0 flex-col gap-3 overflow-hidden px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 text-white md:gap-5 md:px-0 md:py-10 md:pr-8">
+          <div className="shrink-0 border-b border-white/10 pb-3 pr-12 md:pb-4">
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f39b78]">The finishing room</p>
             <h1 className="mt-1.5 text-[22px] font-semibold tracking-[-0.04em]">Make it feel like yours</h1>
             <p className="mt-1 text-[12px] text-white/45">Every change previews on your photo. Nothing is saved until you download.</p>
           </div>
-          <div role="tablist" aria-label="Editor sections" className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1">
+          <div role="tablist" aria-label="Editor sections" className="no-scrollbar -mx-1 flex shrink-0 gap-1 overflow-x-auto overscroll-x-contain px-1 md:mx-0 md:grid md:grid-cols-3 md:gap-2 md:overflow-visible md:px-0">
             {TABS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id} role="tab" aria-selected={tab === id} onClick={() => { setTab(id); if (id !== "draw") setDrawMode(false); }}
                 className={cn(
-                  "focus-ring relative flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors",
+                  "focus-ring relative flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors md:justify-center md:px-2",
                   tab === id ? "text-charcoal" : "text-white/70 hover:text-white",
                 )}
               >
@@ -511,24 +512,24 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
             ))}
           </div>
 
-          <div className="min-h-[220px]">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
             {tab === "frame" && (
               <div className="flex flex-col gap-5">
                 <section className="flex flex-col gap-2">
                   <h3 className="text-xs font-medium text-white/55">How the two sides meet</h3>
-                  <div role="radiogroup" aria-label="Photo composition" className="flex rounded-full bg-white/10 p-1">
+                  <div role="radiogroup" aria-label="Photo composition" className="grid grid-cols-2 gap-2">
                     {([["side-by-side", "Side by side"], ["stacked", "Top and bottom"]] as const).map(([id, label]) => (
-                      <button key={id} role="radio" aria-checked={photoLayout === id} onClick={() => setPhotoLayout(id)} className={cn("focus-ring flex-1 rounded-full px-3 py-2 text-[12px] font-medium transition-colors", photoLayout === id ? "bg-white text-charcoal" : "text-white/70")}>{label}</button>
+                      <button key={id} role="radio" aria-checked={photoLayout === id} onClick={() => setPhotoLayout(id)} className={cn("focus-ring min-h-11 rounded-xl px-2 py-2 text-[12px] font-medium transition-colors", photoLayout === id ? "bg-white text-charcoal" : "bg-white/10 text-white/70 hover:bg-white/15")}>{label}</button>
                     ))}
                   </div>
                 </section>
-                <div role="radiogroup" aria-label="Layout" className="flex rounded-full bg-white/10 p-1">
+                <div role="radiogroup" aria-label="Print layout" className="grid grid-cols-3 gap-2">
                   {([["strip", "Photo strip"], ["grid", "Contact grid"], ["scrapbook", "Scrapbook"]] as const).map(([id, label]) => (
                     <button
                       key={id} role="radio" aria-checked={format === id} onClick={() => setFormat(id)}
-                      className={cn("focus-ring flex-1 rounded-full px-3 py-2 text-[12px] font-medium transition-colors", format === id ? "bg-white text-charcoal" : "text-white/70")}
+                      className={cn("focus-ring min-h-11 rounded-xl px-2 py-2 text-[11px] font-medium leading-tight transition-colors", format === id ? "bg-white text-charcoal" : "bg-white/10 text-white/70 hover:bg-white/15")}
                     >
-                      {label}
+                      {id === "strip" ? "Film roll" : id === "scrapbook" ? "Poster" : label}
                     </button>
                   ))}
                 </div>
@@ -693,7 +694,7 @@ export function Editor({ shots, initialFrame, initialPhotoLayout, initialGrade, 
             )}
           </div>
 
-          <div className="mt-auto flex flex-col gap-2.5 border-t border-white/10 pt-5">
+          <div className="flex shrink-0 flex-col gap-2 border-t border-white/10 pt-3 md:gap-2.5 md:pt-5">
             <button
               onClick={download} disabled={!!busy || !ready}
               className="focus-ring flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3.5 text-[15px] font-semibold text-charcoal transition-transform active:scale-[0.98] disabled:opacity-60"

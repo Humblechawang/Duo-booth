@@ -27,7 +27,20 @@ body {
   font-feature-settings: "cv11", "ss03";
 }
 
+.ticker-track {
+  animation: ticker-scroll 36s linear infinite;
+  will-change: transform;
+}
+
+@keyframes ticker-scroll {
+  to { transform: translateX(-50%); }
+}
+
 @layer components {
+  .booth-viewfinder {
+    width: min(calc(100vw - 24px), calc((100dvh - 220px) * 0.75));
+    aspect-ratio: 3 / 4;
+  }
   /* Frosted-glass surface used by the dock, chips and cards. */
   .glass {
     @apply border border-white/[0.14] bg-white/[0.09] shadow-glass backdrop-blur-2xl backdrop-saturate-150;
@@ -47,6 +60,13 @@ body {
 
 }
 
+@media (min-width: 768px) {
+  .booth-viewfinder {
+    width: min(calc(100vw - 12px), calc(min(90dvh, 100dvh - 174px) * var(--booth-aspect)));
+    aspect-ratio: var(--booth-aspect);
+  }
+}
+
 @media (max-width: 640px) {
   .glass {
     -webkit-backdrop-filter: blur(10px) saturate(125%);
@@ -61,5 +81,9 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .ticker-track {
+    animation-duration: 36s !important;
+    animation-iteration-count: infinite !important;
   }
 }

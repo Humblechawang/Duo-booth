@@ -23,6 +23,15 @@ const photos = [
   { src: "/images/look/studio-couple-grid-alt.jpg", title: "One more take", note: "Couple · studio contact sheet", alt: "An alternate studio photo booth grid of a couple" },
 ];
 
+const tickerLines = [
+  "FOUR FRAMES, ONE GOOD MEMORY",
+  "MILES APART, SIDE BY SIDE",
+  "YOUR PEOPLE, IN YOUR PICTURE",
+  "POSE, LAUGH, KEEP THE MOMENT",
+  "ONE LINK, TWO CAMERAS",
+  "MADE FOR THE TWO OF YOU",
+];
+
 function Photo({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
   return (
     // User-provided, locally stored photo booth photography.
@@ -123,10 +132,10 @@ export function LandingHero() {
             A real-time photo booth for the people you miss. Talk while you get in frame, choose your photo layout and number of poses, then leave with a keepsake that feels like you.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <button onClick={() => router.push(`/booth/${generateRoomId()}`)} className="group flex items-center justify-center gap-3 rounded-full bg-[#ed563b] px-7 py-4 text-[15px] font-semibold text-white shadow-[0_12px_30px_rgba(237,86,59,.2)] transition hover:-translate-y-0.5 hover:bg-[#d94730]">
+            <button onClick={() => router.push(`/booth/${generateRoomId()}`)} className="group flex items-center justify-center gap-3 rounded-full bg-[#ed563b] px-7 py-4 text-[15px] font-semibold text-white shadow-[0_12px_30px_rgba(237,86,59,.2)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#d94730] active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ed563b] focus-visible:ring-offset-2">
               <Camera className="h-[18px] w-[18px]" /> Make a booth <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </button>
-            <button onClick={() => router.push(`/booth/${SOLO_ROOM}`)} className="rounded-full px-6 py-4 text-[14px] font-semibold text-[#454840] transition hover:bg-black/[0.04]">Try it solo <span aria-hidden>↗</span></button>
+            <button onClick={() => router.push(`/booth/${SOLO_ROOM}`)} className="group inline-flex items-center justify-center gap-2 rounded-full border border-[#1e211b]/15 bg-white/55 px-6 py-4 text-[14px] font-semibold text-[#454840] transition duration-200 hover:border-[#1e211b] hover:bg-[#1e211b] hover:text-white active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ed563b] focus-visible:ring-offset-2">Try it solo <span aria-hidden className="transition-transform group-hover:translate-x-0.5">↗</span></button>
           </div>
 
           <form onSubmit={(e) => { e.preventDefault(); join(); }} className="mt-6 flex w-full max-w-[450px] flex-col gap-1.5">
@@ -167,8 +176,12 @@ export function LandingHero() {
       </section>
 
       <div className="overflow-hidden border-y border-[#1e211b]/10 bg-[#ed563b] py-3.5 text-white">
-        <div className="flex min-w-max items-center gap-7 px-5 text-[11px] font-semibold uppercase tracking-[0.2em] sm:gap-10 sm:text-xs">
-          {Array.from({ length: 4 }, (_, i) => <span key={i} className="flex items-center gap-7 sm:gap-10">FOUR FRAMES, ONE GOOD MEMORY <span className="text-[#ffd49b]">✳</span> MILES APART, SIDE BY SIDE <span className="text-[#ffd49b]">✳</span></span>)}
+        <div className="ticker-track flex w-max items-center text-[11px] font-semibold uppercase tracking-[0.2em] sm:text-xs" aria-label="Duo Booth: four frames, one good memory; miles apart, side by side.">
+          {Array.from({ length: 2 }, (_, group) => (
+            <div key={group} aria-hidden={group === 1} className="flex shrink-0 items-center gap-7 px-3 sm:gap-10 sm:px-5">
+              {tickerLines.map((line) => <span key={line} className="flex shrink-0 items-center gap-7 whitespace-nowrap sm:gap-10">{line}<span className="text-[#ffd49b]" aria-hidden="true">✳</span></span>)}
+            </div>
+          ))}
         </div>
       </div>
 

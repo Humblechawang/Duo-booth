@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FilmRenderer, type FrameSource } from "@/lib/canvas/film-renderer";
 import type { GradeId } from "@/lib/booth/types";
-import { FRAME_ASPECT, HALF_ASPECT } from "@/lib/booth/config";
 import { cn } from "@/lib/utils";
 
 interface ViewfinderProps {
@@ -14,6 +13,8 @@ interface ViewfinderProps {
   grade: GradeId;
   strength?: number;
   layout: "single" | "split" | "stacked";
+  /** Optional compact-screen arrangement while preserving the chosen print layout. */
+  mobileLayout?: "single" | "split" | "stacked";
   className?: string;
   style?: React.CSSProperties;
   children?: React.ReactNode;
@@ -30,18 +31,18 @@ function ready(src: FrameSource | null | undefined): src is FrameSource {
 
 /**
  * Live, graded view. Both halves are sampled by one WebGL pass, so the film
- * look is identical for you and your partner. The parent sets the layout aspect.
+ * look is identical for you and your partner. The preview fits its responsive container.
  */
 export function Viewfinder({
-  left, right = null, grade, strength = 1, layout, className, style, children,
+  left, right = null, grade, strength = 1, layout, mobileLayout, className, style, children,
 }: ViewfinderProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ left, right, grade, strength, layout, aspect: layout === "stacked" ? HALF_ASPECT / 2 : FRAME_ASPECT });
+  const live = useRef({ left, right, grade, strength, layout, mobileLayout });
   const [gpuError, setGpuError] = useState(false);
 
   useEffect(() => {
-    live.current = { left, right, grade, strength, layout, aspect: layout === "stacked" ? HALF_ASPECT / 2 : FRAME_ASPECT };
+    live.current = { left, right, grade, strength, layout, mobileLayout };
   });
 
   useEffect(() => {
@@ -62,7 +63,7 @@ export function Viewfinder({
       const rect = wrap.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.max(2, Math.min(Math.round(rect.width * dpr), MAX_PREVIEW_WIDTH) & ~1);
-      const h = Math.round(w / live.current.aspect);
+      const h = Math.max(2, Math.round(w * rect.height / rect.width));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -74,13 +75,14 @@ export function Viewfinder({
 
     let raf = 0;
     let lastRender = 0;
+    const compactViewport = window.matchMedia("(max-width: 767px)");
     const loop = (t: number) => {
       if (t - lastRender >= 1000 / 30) {
         lastRender = t;
         const s = live.current;
         if (ready(s.left)) {
           renderer.render(s.left, {
-            layout: s.layout,
+            layout: compactViewport.matches && s.mobileLayout ? s.mobileLayout : s.layout,
             grade: s.grade,
             strength: s.strength,
             flipLeft: false,
@@ -101,13 +103,16 @@ export function Viewfinder({
   }, []);
 
   return (
-    <div ref={wrapRef} style={style} className={cn("relative overflow-hidden bg-black", className)}>
+    <div ref={wrapRef} style={style} className={cn("booth-viewfinder relative overflow-hidden bg-black", className)}>
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-label="Live camera preview" />
       {layout === "split" && (
-        <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 w-[3px] -translate-x-1/2 bg-black/60" />
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-[3px] -translate-x-1/2 bg-black/60 md:block" />
       )}
       {layout === "stacked" && (
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 bg-black/60" />
+      )}
+      {mobileLayout === "stacked" && layout !== "stacked" && (
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 bg-black/60 md:hidden" />
       )}
       {gpuError && (
         <div className="absolute inset-0 z-10 grid place-items-center bg-charcoal p-6 text-center text-sm text-white/80">

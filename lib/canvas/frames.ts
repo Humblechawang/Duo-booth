@@ -1,8 +1,8 @@
 import type { Rect } from "./effects";
-import type { FrameId, PhotoLayout } from "@/lib/booth/types";
+import type { FrameId, PhotoLayout, PrintFormat } from "@/lib/booth/types";
 export type { FrameId } from "@/lib/booth/types";
 
-export type Format = "strip" | "grid" | "scrapbook";
+export type Format = PrintFormat;
 
 export interface Layout {
   width: number;

@@ -45,7 +45,7 @@ const g = (
 
 export const GRADE_LIST: GradeMeta[] = [
   g("clean-studio", "Clean Studio", "linear-gradient(135deg,#fff,#dfe3ea 60%,#b9c0cb)", {
-    exposure: 0.06, contrast: 1.05, saturation: 1.06, curve: 0.2, vignette: 0.1, grain: 0.018,
+    // Neutral grade: preserve the original camera colors and tones.
   }),
   g("kodak-gold", "Kodak Gold", "linear-gradient(135deg,#f7c65a,#e8892f 55%,#9c4a1e)", {
     exposure: 0.1, contrast: 1.06, saturation: 1.2, temperature: 0.1, tint: 0.015, curve: 0.35,

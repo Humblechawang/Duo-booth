@@ -20,9 +20,11 @@ export const DEFAULT_SETTINGS: BoothSettings = {
   frame: "classic",
   shotCount: SHOT_COUNT,
   photoLayout: "side-by-side",
+  printFormat: "grid",
   layout: "split",
   backdrop: "camera",
-  grade: "kodak-gold",
+  // Start with the raw camera image; a film look is opt-in.
+  grade: "clean-studio",
   strength: 1,
   timer: 3,
 };

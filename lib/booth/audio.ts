@@ -36,37 +36,40 @@ export function playTick(final = false) {
   osc.stop(t + 0.16);
 }
 
-/** Mechanical shutter: a noise burst plus a low thunk. */
+/** Quiet, compact camera click with a short body tap. */
 export function playShutter() {
   const a = audio();
   if (!a) return;
   const t = a.currentTime;
 
-  const len = Math.floor(a.sampleRate * 0.09);
+  const len = Math.floor(a.sampleRate * 0.045);
   const buf = a.createBuffer(1, len, a.sampleRate);
   const data = buf.getChannelData(0);
   for (let i = 0; i < len; i++) {
-    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
   }
   const noise = a.createBufferSource();
   noise.buffer = buf;
   const band = a.createBiquadFilter();
   band.type = "bandpass";
-  band.frequency.value = 2400;
-  band.Q.value = 0.7;
+  band.frequency.value = 3200;
+  band.Q.value = 1.1;
   const ng = a.createGain();
-  ng.gain.value = 0.5;
+  ng.gain.setValueAtTime(0.0001, t);
+  ng.gain.exponentialRampToValueAtTime(0.16, t + 0.003);
+  ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
   noise.connect(band).connect(ng).connect(a.destination);
   noise.start(t);
 
   const thunk = a.createOscillator();
   const tg = a.createGain();
-  thunk.type = "triangle";
-  thunk.frequency.setValueAtTime(160, t);
-  thunk.frequency.exponentialRampToValueAtTime(60, t + 0.09);
-  tg.gain.setValueAtTime(0.28, t);
-  tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+  thunk.type = "sine";
+  thunk.frequency.setValueAtTime(210, t);
+  thunk.frequency.exponentialRampToValueAtTime(105, t + 0.055);
+  tg.gain.setValueAtTime(0.0001, t);
+  tg.gain.exponentialRampToValueAtTime(0.12, t + 0.004);
+  tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
   thunk.connect(tg).connect(a.destination);
   thunk.start(t);
-  thunk.stop(t + 0.14);
+  thunk.stop(t + 0.08);
 }

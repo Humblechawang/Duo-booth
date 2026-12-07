@@ -225,6 +225,15 @@ export function FramePanel({
           ))}
         </div>
       </Section>
+      <Section title="Print layout for these photos">
+        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Print layout">
+          {([["strip", "Film roll"], ["grid", "Contact grid"], ["scrapbook", "Poster"]] as const).map(([id, label]) => (
+            <button key={id} role="radio" aria-checked={settings.printFormat === id} onClick={() => onChange({ printFormat: id })} className={`focus-ring min-h-11 rounded-xl px-2 py-2 text-[11px] font-medium transition ${settings.printFormat === id ? "bg-white text-charcoal" : "bg-black/20 text-white/70 hover:bg-white/10"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </Section>
       <Section title="Choose your print before the countdown">
         <div className={row}>
           {FRAMES.map((frame) => (

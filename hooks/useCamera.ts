@@ -41,7 +41,10 @@ async function openStream(): Promise<MediaStream> {
       video: {
         facingMode: "user",
         width: { ideal: 1920 },
-        height: { ideal: 1080 },
+        // 4:3 uses more of a phone's sensor than a 16:9 stream, reducing
+        // the tight center crop used for portrait booth frames.
+        height: { ideal: 1440 },
+        aspectRatio: { ideal: 4 / 3 },
         frameRate: { ideal: 30 },
       },
     });

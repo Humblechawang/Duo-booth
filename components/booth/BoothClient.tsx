@@ -445,8 +445,9 @@ export function BoothClient({ roomId }: { roomId: string }) {
           grade={settings.grade}
           strength={settings.strength}
           layout={viewfinderLayout}
+          mobileLayout={isSolo ? "single" : "stacked"}
           className="rounded-[28px] shadow-viewfinder"
-          style={{ width: `min(calc(100vw - 12px), calc(min(90dvh, 100dvh - 174px) * ${viewfinderAspect}))`, aspectRatio: `${viewfinderAspect}` }}
+          style={{ "--booth-aspect": viewfinderAspect } as React.CSSProperties}
         >
           <div aria-hidden className={`pointer-events-none absolute inset-1.5 z-[5] border-[5px] ${settings.frame === "noir" ? "border-[#171719]" : settings.frame === "film" ? "border-[#382719]" : settings.frame === "kraft" ? "border-[#c7a17a]" : settings.frame === "blush" ? "border-[#f3cbd2]" : settings.frame === "midnight" ? "border-[#d6ba77]" : "border-[#f8f6ef]"}`} />
           <ViewfinderOverlay style={vfStyle} grid={grid} busy={seq.active} />
@@ -517,6 +518,7 @@ export function BoothClient({ roomId }: { roomId: string }) {
             shots={shots}
             initialFrame={settings.frame}
             initialPhotoLayout={settings.photoLayout}
+            initialFormat={settings.printFormat}
             initialGrade={settings.grade}
             initialStrength={settings.strength}
             onClose={() => setEditorOpen(false)}

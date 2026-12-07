@@ -39,7 +39,7 @@ const ICE: RTCIceServer[] = [
  * full-resolution stills.
  */
 export class DuoPeer {
-  readonly id = crypto.randomUUID().slice(0, 12);
+  readonly id: string;
   readonly clock = new SyncedClock();
   readonly signaling: Signaling;
   slot: 0 | 1 = 0;
@@ -60,8 +60,10 @@ export class DuoPeer {
   private lastBytesAt = 0;
   private closed = false;
   private connectedOnce = false;
+  private fullTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private roomId: string, private ev: DuoPeerEvents) {
+  constructor(private roomId: string, private ev: DuoPeerEvents, id = crypto.randomUUID().slice(0, 12)) {
+    this.id = id;
     this.signaling = createSignaling(roomId, this.id);
   }
 
@@ -84,7 +86,21 @@ export class DuoPeer {
     this.peers = list;
     const idx = list.findIndex((p) => p.id === this.id);
     if (idx < 0) return;
-    if (idx >= 2) return this.ev.onState("full");
+    if (idx >= 2) {
+      // Realtime presence may briefly include an old channel while a camera
+      // stream is being replaced. Only report full after the list settles.
+      if (!this.fullTimer) {
+        this.fullTimer = setTimeout(() => {
+          this.fullTimer = null;
+          if (this.peers.findIndex((p) => p.id === this.id) >= 2) this.ev.onState("full");
+        }, 1800);
+      }
+      return;
+    }
+    if (this.fullTimer) {
+      clearTimeout(this.fullTimer);
+      this.fullTimer = null;
+    }
 
     const newSlot = (idx === 0 ? 0 : 1) as 0 | 1;
     if (newSlot !== this.slot) {
@@ -337,6 +353,7 @@ export class DuoPeer {
 
   close() {
     this.closed = true;
+    if (this.fullTimer) clearTimeout(this.fullTimer);
     this.sendCtl({ t: "bye" });
     this.teardown();
     this.signaling.leave();

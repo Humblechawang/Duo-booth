@@ -39,6 +39,9 @@ export function useDuoSession(
   const [remoteVideo, setRemoteVideo] = useState<HTMLVideoElement | null>(null);
   const [peer, setPeer] = useState<DuoPeer | null>(null);
   const [signalKind, setSignalKind] = useState<"supabase" | "local" | null>(null);
+  // A camera/audio stream can be rebuilt during the same page visit. Keep one
+  // signaling identity so overlapping channel cleanup cannot look like a third person.
+  const selfId = useRef<string | null>(null);
 
   const handlersRef = useRef(handlers);
   useEffect(() => {
@@ -49,6 +52,7 @@ export function useDuoSession(
     if (!enabled || !localStream) return;
     let videoEl: HTMLVideoElement | null = null;
 
+    const participantId = selfId.current ?? (selfId.current = crypto.randomUUID().slice(0, 12));
     const p = new DuoPeer(roomId, {
       onState: setLink,
       onSlot: setSlot,
@@ -70,7 +74,7 @@ export function useDuoSession(
         el.addEventListener("loadeddata", ready, { once: true });
         void el.play().catch(() => undefined);
       },
-    });
+    }, participantId);
     setPeer(p);
     setSignalKind(p.signaling.kind);
     void p.start(localStream);
